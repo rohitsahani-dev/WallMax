@@ -1,0 +1,13 @@
+node_modules
+.next
+.env
+.env*.local
+.vercel
+.local-data
+coverage
+dist
+build
+*.log
+tsconfig.tsbuildinfo
+prisma/dev.db
+public/uploads

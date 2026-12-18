@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum ImageType {
+  MAIN
+  GALLERY
+  INTERIOR_PREVIEW
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String?
+  role      Role     @default(CUSTOMER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Wallpaper {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  description String
+  price       Int
+  stock       Int
+  category    String
+  featured    Boolean          @default(false)
+  views       Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  images      WallpaperImage[]
+  orderItems  OrderItem[]
+
+  @@index([category])
+  @@index([featured])
+  @@index([views])
+}
+
+model WallpaperImage {
+  id          String     @id @default(cuid())
+  wallpaperId String
+  imageUrl    String
+  alt         String?
+  type        ImageType
+  createdAt   DateTime   @default(now())
+  wallpaper   Wallpaper  @relation(fields: [wallpaperId], references: [id], onDelete: Cascade)
+
+  @@index([wallpaperId])
+  @@index([type])
+}
+
+model Order {
+  id                   String      @id @default(cuid())
+  customerName         String
+  phone                String
+  address              String
+  city                 String      @default("Biratnagar")
+  landmark             String?
+  notes                String?
+  total                Int
+  installationSelected Boolean
+  status               OrderStatus @default(PENDING)
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  items                OrderItem[]
+
+  @@index([phone])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id                   String    @id @default(cuid())
+  orderId              String
+  wallpaperId          String
+  quantity             Int
+  price                Int
+  installationSelected Boolean   @default(false)
+  installationCost     Int       @default(0)
+  lineTotal            Int       @default(0)
+  order                Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  wallpaper            Wallpaper @relation(fields: [wallpaperId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([wallpaperId])
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+  @@index([createdAt])
+}

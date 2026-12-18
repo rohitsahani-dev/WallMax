@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141417" />
+      <stop offset="100%" stop-color="#26242B" />
+    </linearGradient>
+    <linearGradient id="bronzeRibbon" x1="12" y1="16" x2="36" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C8935B" />
+      <stop offset="100%" stop-color="#9A6534" />
+    </linearGradient>
+    <linearGradient id="champagneFold" x1="28" y1="14" x2="52" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F0D8B4" />
+      <stop offset="100%" stop-color="#C9945A" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bgGrad)" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" />
+  <path d="M13 19L22 14V43L13 48V19Z" fill="url(#bronzeRibbon)" />
+  <path d="M22 14L32 23V50L22 43V14Z" fill="#B37944" fill-opacity="0.92" />
+  <path d="M32 23L42 14V43L32 50V23Z" fill="url(#champagneFold)" />
+  <path d="M42 14L51 19V48L42 43V14Z" fill="#E6C799" />
+  <path d="M32 23L32 50" stroke="#FFFBF5" stroke-opacity="0.65" stroke-width="1.3" stroke-linecap="round" />
+</svg>
