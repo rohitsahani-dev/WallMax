@@ -3,6 +3,13 @@ import "server-only";
 import { cache } from "react";
 import type { Wallpaper, WallpaperImage } from "@prisma/client";
 
+import { demoWallpapers } from "@/lib/demo-data";
+import {
+  DatabaseUnavailableError,
+  assertDatabaseConfigured,
+  isProductionBuildPhase,
+  isPrismaConnectionError
+} from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
 import {
@@ -11,7 +18,8 @@ import {
   getLocalRelatedWallpapers,
   getLocalWallpaperBySlug,
   getLocalWallpaperSlugs,
-  getLocalWallpapers
+  getLocalWallpapers,
+  localStoreEnabled
 } from "@/server/local-store";
 import type { PaginatedWallpapers, WallpaperView } from "@/types/domain";
 
@@ -47,10 +55,23 @@ function serializeWallpaper(wallpaper: WallpaperWithImages): WallpaperView {
   };
 }
 
+function handlePrismaReadError(error: unknown): never {
+  if (isPrismaConnectionError(error)) {
+    throw new DatabaseUnavailableError("Unable to load wallpapers from PostgreSQL right now.");
+  }
+  throw error;
+}
+
 export const getFeaturedWallpapers = cache(async () => {
-  if (!databaseConfigured()) {
+  if (localStoreEnabled()) {
     return getLocalFeaturedWallpapers();
   }
+
+  if (!databaseConfigured() && isProductionBuildPhase()) {
+    return demoWallpapers.filter((item) => item.featured).slice(0, 6);
+  }
+
+  assertDatabaseConfigured();
 
   try {
     const wallpapers = await prisma.wallpaper.findMany({
@@ -60,8 +81,11 @@ export const getFeaturedWallpapers = cache(async () => {
       take: 6
     });
     return wallpapers.map(serializeWallpaper);
-  } catch {
-    return getLocalFeaturedWallpapers();
+  } catch (error) {
+    if (isProductionBuildPhase()) {
+      return demoWallpapers.filter((item) => item.featured).slice(0, 6);
+    }
+    handlePrismaReadError(error);
   }
 });
 
@@ -78,6 +102,12 @@ export async function getWallpapers({
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedWallpapers> {
+  if (localStoreEnabled()) {
+    return getLocalWallpapers({ q, category, sort, page, pageSize });
+  }
+
+  assertDatabaseConfigured();
+
   const skip = (page - 1) * pageSize;
   const orderBy =
     sort === "price-asc"
@@ -89,10 +119,6 @@ export async function getWallpapers({
           : { createdAt: "desc" as const };
 
   try {
-    if (!databaseConfigured()) {
-      return getLocalWallpapers({ q, category, sort, page, pageSize });
-    }
-
     const where = {
       ...(q
         ? {
@@ -121,15 +147,17 @@ export async function getWallpapers({
       totalPages: Math.max(1, Math.ceil(total / pageSize)),
       page
     };
-  } catch {
-    return getLocalWallpapers({ q, category, sort, page, pageSize });
+  } catch (error) {
+    handlePrismaReadError(error);
   }
 }
 
 export const getWallpaperBySlug = cache(async (slug: string) => {
-  if (!databaseConfigured()) {
+  if (localStoreEnabled()) {
     return getLocalWallpaperBySlug(slug);
   }
+
+  assertDatabaseConfigured();
 
   try {
     const wallpaper = await prisma.wallpaper.findUnique({
@@ -144,15 +172,17 @@ export const getWallpaperBySlug = cache(async (slug: string) => {
       .catch(() => null);
 
     return serializeWallpaper(wallpaper);
-  } catch {
-    return getLocalWallpaperBySlug(slug);
+  } catch (error) {
+    handlePrismaReadError(error);
   }
 });
 
 export async function getRelatedWallpapers(wallpaper: WallpaperView) {
-  if (!databaseConfigured()) {
+  if (localStoreEnabled()) {
     return getLocalRelatedWallpapers(wallpaper);
   }
+
+  assertDatabaseConfigured();
 
   try {
     const related = await prisma.wallpaper.findMany({
@@ -165,25 +195,36 @@ export async function getRelatedWallpapers(wallpaper: WallpaperView) {
       take: 3
     });
     return related.map(serializeWallpaper);
-  } catch {
-    return getLocalRelatedWallpapers(wallpaper);
+  } catch (error) {
+    handlePrismaReadError(error);
   }
 }
 
 export async function getAllWallpaperSlugs() {
-  if (!databaseConfigured()) {
+  if (localStoreEnabled()) {
     return getLocalWallpaperSlugs();
   }
+
+  if (!databaseConfigured() && isProductionBuildPhase()) {
+    return demoWallpapers.map((wallpaper) => wallpaper.slug);
+  }
+
+  assertDatabaseConfigured();
 
   try {
     const wallpapers = await prisma.wallpaper.findMany({ select: { slug: true } });
     return wallpapers.map((wallpaper) => wallpaper.slug);
-  } catch {
-    return getLocalWallpaperSlugs();
+  } catch (error) {
+    if (isProductionBuildPhase()) {
+      return demoWallpapers.map((wallpaper) => wallpaper.slug);
+    }
+    handlePrismaReadError(error);
   }
 }
 
 export async function makeUniqueSlug(name: string, preferredSlug?: string, existingId?: string) {
+  assertDatabaseConfigured();
+
   const base = slugify(preferredSlug || name);
   let slug = base;
   let suffix = 1;

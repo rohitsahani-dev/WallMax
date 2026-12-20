@@ -229,7 +229,7 @@ export function WallpaperForm({ initialWallpaper }: { initialWallpaper?: Initial
           {errors.images ? <p className="text-sm text-destructive">{errors.images.message}</p> : null}
         </div>
 
-        <Button type="submit" className="mt-6 w-full" variant="gold" disabled={isSubmitting || Boolean(uploading)}>
+        <Button type="submit" className="mt-6 w-full" disabled={isSubmitting || Boolean(uploading)}>
           {isSubmitting ? "Saving..." : "Save wallpaper"}
         </Button>
       </Card>

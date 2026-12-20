@@ -1,6 +1,6 @@
-# SS_Interiors & WallPapers
+# wallMax
 
-Production-ready full-stack wallpaper eCommerce and wallpaper installation service website for **SS_Interiors & WallPapers** in Biratnagar, Nepal.
+Production-ready full-stack architectural wallpaper eCommerce and installation service website for **wallMax** in Biratnagar, Nepal.
 
 ## Features
 
@@ -10,7 +10,7 @@ Production-ready full-stack wallpaper eCommerce and wallpaper installation servi
 - Role-protected admin dashboard with middleware protection
 - Wallpaper CRUD with Cloudinary image upload validation
 - Interior room preview images for every wallpaper
-- Live NPR pricing with installation cost at **NPR 600 per roll**
+- Live NPR pricing & multi-wall calculator with installation at **NPR 600 per roll** (`50 sq. ft` usable roll coverage)
 - Cart, wishlist, recently viewed wallpapers, related wallpapers, COD checkout
 - Orders restricted to Biratnagar only
 - Contact form, WhatsApp floating button, Google Maps embed and directions
@@ -113,11 +113,11 @@ For production, configure Upstash Redis values to make rate limiting durable acr
 2. Import it into Vercel.
 3. Add all environment variables from `.env.example`.
 4. Set `NEXT_PUBLIC_SITE_URL` and `NEXTAUTH_URL` to the Vercel domain or custom domain.
-5. Run the initial migration against the production database:
+5. Run the initial migration against the production database (see [docs/PRODUCTION_DEPLOYMENT.md](./docs/PRODUCTION_DEPLOYMENT.md)):
 
 ```bash
 npm run prisma:generate
-npm run prisma:migrate
+npx prisma migrate deploy
 npm run db:seed
 ```
 
@@ -146,4 +146,5 @@ Grand total = wallpaper subtotal + installation subtotal
 ```
 
 The checkout API recalculates totals from database prices and stock, so client-side totals cannot be tampered with.
-"# SS_Interiors-WallPapers" 
+
+See [docs/PRODUCTION_DEPLOYMENT.md](./docs/PRODUCTION_DEPLOYMENT.md) for backups, safe migrations, environment configuration, and rollback steps.

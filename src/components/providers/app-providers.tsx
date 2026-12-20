@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { domAnimation, LazyMotion, MotionConfig } from "framer-motion";
 import { SessionProvider } from "next-auth/react";
 import { Toaster } from "sonner";
 
@@ -10,10 +11,13 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
       <ThemeProvider>
-        {children}
-        <Toaster richColors closeButton position="top-right" />
+        <LazyMotion features={domAnimation}>
+          <MotionConfig reducedMotion="user">
+            {children}
+            <Toaster richColors closeButton position="top-right" />
+          </MotionConfig>
+        </LazyMotion>
       </ThemeProvider>
     </SessionProvider>
   );
 }
-

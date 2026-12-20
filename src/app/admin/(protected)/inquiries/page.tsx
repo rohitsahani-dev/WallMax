@@ -1,13 +1,17 @@
 import { InquiriesList } from "@/components/admin/inquiries-list";
+import { assertDatabaseConfigured } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/server/authz";
 import { getLocalContactMessages, localStoreEnabled } from "@/server/local-store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminInquiriesPage() {
+  await requireAdminPage("/admin/inquiries");
   const raw = localStoreEnabled()
     ? await getLocalContactMessages()
-    : await prisma.contactMessage.findMany({ orderBy: { createdAt: "desc" } });
+    : (assertDatabaseConfigured(),
+      await prisma.contactMessage.findMany({ orderBy: { createdAt: "desc" } }));
 
   const inquiries = raw.map((item) => ({
     id: item.id,

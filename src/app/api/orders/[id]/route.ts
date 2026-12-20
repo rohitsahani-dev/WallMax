@@ -1,14 +1,22 @@
 import { NextResponse } from "next/server";
 
+import { DatabaseUnavailableError, assertDatabaseConfigured, isPrismaConnectionError } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { assertSameOrigin, jsonError } from "@/lib/security";
 import { orderStatusSchema } from "@/lib/validations";
 import { requireAdmin } from "@/server/authz";
-import { deleteLocalOrder, localStoreEnabled, updateLocalOrderStatus } from "@/server/local-store";
+import {
+  OrderTransitionError,
+  deleteLocalOrder,
+  localStoreEnabled,
+  updateLocalOrderStatus
+} from "@/server/local-store";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
+
+const CANCELLABLE_STATUSES = ["PENDING", "CONFIRMED", "IN_PROGRESS"] as const;
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await requireAdmin();
@@ -21,18 +29,83 @@ export async function PATCH(request: Request, context: RouteContext) {
     const parsed = orderStatusSchema.safeParse(json);
     if (!parsed.success) return jsonError("Invalid order status.");
 
+    const nextStatus = parsed.data.status;
+
     if (localStoreEnabled()) {
-      const order = await updateLocalOrderStatus(id, parsed.data.status);
-      return NextResponse.json({ order });
+      const order = await updateLocalOrderStatus(id, nextStatus);
+      const { receiptTokenHash: _omitted, ...safeLocalOrder } = order;
+      void _omitted;
+      return NextResponse.json({ order: safeLocalOrder });
     }
 
-    const order = await prisma.order.update({
-      where: { id },
-      data: { status: parsed.data.status }
+    assertDatabaseConfigured();
+    const order = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id },
+        include: {
+          items: {
+            select: { wallpaperId: true, quantity: true }
+          }
+        }
+      });
+
+      if (!existing) {
+        throw new OrderTransitionError("Order not found.", 404);
+      }
+
+      if (existing.status === "COMPLETED" && nextStatus === "CANCELLED") {
+        throw new OrderTransitionError("Completed orders cannot be cancelled.", 409);
+      }
+
+      if (existing.status === "CANCELLED" && nextStatus !== "CANCELLED") {
+        throw new OrderTransitionError(
+          "Cancelled orders cannot be reopened. Please create a new order.",
+          409
+        );
+      }
+
+      if (existing.status === nextStatus) {
+        return tx.order.findUniqueOrThrow({ where: { id } });
+      }
+
+      if (nextStatus === "CANCELLED") {
+        // Conditional transition ensures concurrent cancel requests restore stock at most once.
+        const transitioned = await tx.order.updateMany({
+          where: {
+            id,
+            status: { in: [...CANCELLABLE_STATUSES] }
+          },
+          data: { status: "CANCELLED" }
+        });
+
+        if (transitioned.count === 1) {
+          for (const item of existing.items) {
+            await tx.wallpaper.update({
+              where: { id: item.wallpaperId },
+              data: { stock: { increment: item.quantity } }
+            });
+          }
+        }
+
+        return tx.order.findUniqueOrThrow({ where: { id } });
+      }
+
+      return tx.order.update({
+        where: { id },
+        data: { status: nextStatus }
+      });
     });
 
-    return NextResponse.json({ order });
-  } catch {
+    const { receiptTokenHash: _omitted, ...safeOrder } = order;
+    void _omitted;
+    return NextResponse.json({ order: safeOrder });
+  } catch (error) {
+    if (error instanceof OrderTransitionError) {
+      return jsonError(error.message, error.statusCode);
+    }
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
     return jsonError("Unable to update order.", 400);
   }
 }
@@ -44,13 +117,60 @@ export async function DELETE(request: Request, context: RouteContext) {
   try {
     assertSameOrigin(request);
     const { id } = await context.params;
+
     if (localStoreEnabled()) {
       await deleteLocalOrder(id);
     } else {
-      await prisma.order.delete({ where: { id } });
+      assertDatabaseConfigured();
+      await prisma.$transaction(async (tx) => {
+        const existing = await tx.order.findUnique({
+          where: { id },
+          include: {
+            items: {
+              select: { wallpaperId: true, quantity: true }
+            }
+          }
+        });
+
+        if (!existing) {
+          throw new OrderTransitionError("Order not found.", 404);
+        }
+
+        if (
+          CANCELLABLE_STATUSES.includes(
+            existing.status as (typeof CANCELLABLE_STATUSES)[number]
+          )
+        ) {
+          const transitioned = await tx.order.updateMany({
+            where: {
+              id,
+              status: { in: [...CANCELLABLE_STATUSES] }
+            },
+            data: { status: "CANCELLED" }
+          });
+
+          if (transitioned.count === 1) {
+            for (const item of existing.items) {
+              await tx.wallpaper.update({
+                where: { id: item.wallpaperId },
+                data: { stock: { increment: item.quantity } }
+              });
+            }
+          }
+        }
+
+        await tx.order.delete({ where: { id } });
+      });
     }
+
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof OrderTransitionError) {
+      return jsonError(error.message, error.statusCode);
+    }
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
     return jsonError("Unable to delete order.", 400);
   }
 }

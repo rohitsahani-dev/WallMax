@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { DatabaseUnavailableError, assertDatabaseConfigured, isPrismaConnectionError } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { sanitizeText } from "@/lib/sanitize";
 import { assertSameOrigin, jsonError } from "@/lib/security";
@@ -25,12 +26,20 @@ export async function GET(_request: Request, context: RouteContext) {
     return NextResponse.json({ wallpaper });
   }
 
-  const wallpaper = await prisma.wallpaper.findUnique({
-    where: { id },
-    include: { images: true }
-  });
-  if (!wallpaper) return jsonError("Wallpaper not found.", 404);
-  return NextResponse.json({ wallpaper });
+  try {
+    assertDatabaseConfigured();
+    const wallpaper = await prisma.wallpaper.findUnique({
+      where: { id },
+      include: { images: true }
+    });
+    if (!wallpaper) return jsonError("Wallpaper not found.", 404);
+    return NextResponse.json({ wallpaper });
+  } catch (error) {
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
+    return jsonError("Unable to load wallpaper.", 500);
+  }
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
@@ -60,6 +69,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ wallpaper });
     }
 
+    assertDatabaseConfigured();
     const slug = await makeUniqueSlug(parsed.data.name, parsed.data.slug, id);
     const wallpaper = await prisma.$transaction(async (tx) => {
       await tx.wallpaperImage.deleteMany({ where: { wallpaperId: id } });
@@ -87,6 +97,9 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     return NextResponse.json({ wallpaper });
   } catch (error) {
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
     return jsonError(error instanceof Error ? error.message : "Unable to update wallpaper.", 400);
   }
 }
@@ -101,10 +114,14 @@ export async function DELETE(request: Request, context: RouteContext) {
     if (localStoreEnabled()) {
       await deleteLocalWallpaper(id);
     } else {
+      assertDatabaseConfigured();
       await prisma.wallpaper.delete({ where: { id } });
     }
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
     return jsonError("Unable to delete wallpaper. Existing orders may reference it.", 400);
   }
 }

@@ -30,9 +30,11 @@ export const metadata: Metadata = {
     "Premium wallpaper sales and professional wallpaper installation service for homes and interiors in Biratnagar, Nepal.",
   keywords: [
     "Wallpaper in Biratnagar",
-    "Wallpaper installation Biratnagar",
-    "Interior wallpaper Nepal",
-    "Wall decor Biratnagar",
+    "3D wallpaper in Nepal",
+    "Luxury wallpaper in Biratnagar",
+    "Bedroom wallpaper",
+    "Living room wallpaper",
+    "Wallpaper installation in Biratnagar",
     "wallMax Wallpapers"
   ],
   icons: {
@@ -43,11 +45,17 @@ export const metadata: Metadata = {
   openGraph: {
     title: `${BUSINESS.name} | Wallpaper in Biratnagar`,
     description:
-      "Shop premium wallpapers and book expert wallpaper installation service in Biratnagar, Nepal.",
+      "Shop premium 3D, marble, luxury, and natural texture wallpapers with automatic AI room fitting and expert installation in Biratnagar, Nepal.",
     url: absoluteUrl("/"),
     siteName: BUSINESS.name,
     locale: "en_NP",
     type: "website"
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${BUSINESS.name} | Wallpaper in Biratnagar`,
+    description:
+      "Explore 3D and designer wallpapers in Biratnagar with live 3D studio & AI room visualization."
   },
   alternates: {
     canonical: absoluteUrl("/")
@@ -59,8 +67,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f5f1" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e0e10" }
+    { media: "(prefers-color-scheme: light)", color: "#F5F3EE" },
+    { media: "(prefers-color-scheme: dark)", color: "#252622" }
   ]
 };
 
@@ -70,7 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AppProviders>
           <LocalBusinessJsonLd />
-          <div className="flex min-h-screen flex-col pb-16 md:pb-0">
+          <div className="relative flex min-h-screen flex-col pb-16 md:pb-0">
             <Header />
             <main className="flex-1">{children}</main>
             <Footer />

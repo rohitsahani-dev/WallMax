@@ -1,13 +1,17 @@
 import { OrdersTable } from "@/components/admin/orders-table";
+import { assertDatabaseConfigured } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/server/authz";
 import { getLocalOrders, localStoreEnabled } from "@/server/local-store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOrdersPage() {
+  await requireAdminPage("/admin/orders");
   const orders = localStoreEnabled()
     ? await getLocalOrders()
-    : await prisma.order.findMany({
+    : (assertDatabaseConfigured(),
+      await prisma.order.findMany({
         include: {
           items: {
             include: {
@@ -18,7 +22,7 @@ export default async function AdminOrdersPage() {
           }
         },
         orderBy: { createdAt: "desc" }
-      });
+      }));
 
   return (
     <div>

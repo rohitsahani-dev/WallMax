@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { DatabaseUnavailableError, assertDatabaseConfigured, isPrismaConnectionError } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { assertSameOrigin, jsonError, requestIdentity } from "@/lib/security";
@@ -21,10 +22,18 @@ export async function GET() {
     return NextResponse.json({ messages: await getLocalContactMessages() });
   }
 
-  const messages = await prisma.contactMessage.findMany({
-    orderBy: { createdAt: "desc" }
-  });
-  return NextResponse.json({ messages });
+  try {
+    assertDatabaseConfigured();
+    const messages = await prisma.contactMessage.findMany({
+      orderBy: { createdAt: "desc" }
+    });
+    return NextResponse.json({ messages });
+  } catch (error) {
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
+    return jsonError("Unable to load inquiries.", 500);
+  }
 }
 
 export async function POST(request: Request) {
@@ -46,11 +55,15 @@ export async function POST(request: Request) {
     if (localStoreEnabled()) {
       await createLocalContactMessage(data);
     } else {
+      assertDatabaseConfigured();
       await prisma.contactMessage.create({ data });
     }
 
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable. Message was not saved.", 503);
+    }
     return jsonError(error instanceof Error ? error.message : "Unable to send message.", 400);
   }
 }
@@ -68,10 +81,14 @@ export async function DELETE(request: Request) {
     if (localStoreEnabled()) {
       await deleteLocalContactMessage(id);
     } else {
+      assertDatabaseConfigured();
       await prisma.contactMessage.delete({ where: { id } });
     }
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
     return jsonError("Unable to delete inquiry.", 400);
   }
 }

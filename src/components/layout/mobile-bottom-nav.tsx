@@ -75,7 +75,7 @@ export function MobileBottomNav() {
               className={cn(
                 "relative flex h-8 w-8 items-center justify-center rounded-full transition",
                 item.primary
-                  ? "bg-pine-900 text-gold-100 shadow-sm dark:bg-gold-300 dark:text-pine-950"
+                  ? "bg-[#252622] text-[#F5F3EE] shadow-sm dark:bg-[#F5F3EE] dark:text-[#252622]"
                   : item.active
                     ? "bg-muted text-foreground"
                     : ""

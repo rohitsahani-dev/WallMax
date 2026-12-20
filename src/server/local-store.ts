@@ -4,7 +4,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { demoWallpapers } from "@/lib/demo-data";
-import { INSTALLATION_PRICE_PER_ROLL } from "@/lib/constants";
+import { isDatabaseConfigured, isProductionBuildPhase, isProductionRuntime } from "@/lib/env";
+import { isGenericStockUrl } from "@/lib/photography-audit";
+import { calculateLineTotal, calculateMultiWallEstimate } from "@/lib/pricing";
 import { slugify } from "@/lib/utils";
 import type { CheckoutInput, WallpaperInput } from "@/lib/validations";
 import type { WallpaperImageView, WallpaperView } from "@/types/domain";
@@ -13,6 +15,8 @@ type LocalOrderStatus = "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | 
 
 export type LocalOrder = {
   id: string;
+  userId?: string | null;
+  receiptTokenHash?: string | null;
   customerName: string;
   phone: string;
   address: string;
@@ -54,12 +58,37 @@ type LocalStore = {
 const storeDir = path.join(process.cwd(), ".local-data");
 const storeFile = path.join(storeDir, "store.json");
 
+export class OrderTransitionError extends Error {
+  readonly statusCode: number;
+
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.name = "OrderTransitionError";
+    this.statusCode = statusCode;
+  }
+}
+
+let storeMutex: Promise<void> = Promise.resolve();
+
+function withStoreLock<T>(operation: () => Promise<T>): Promise<T> {
+  const run = storeMutex.then(operation, operation);
+  storeMutex = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
 export function databaseConfigured() {
-  return Boolean(process.env.DATABASE_URL);
+  return isDatabaseConfigured();
 }
 
 export function localStoreEnabled() {
-  return !databaseConfigured() && !process.env.VERCEL;
+  // Production runtime and build phases must never silently read/write .local-data/store.json.
+  if (isProductionRuntime() || isProductionBuildPhase() || process.env.VERCEL) {
+    return false;
+  }
+  return !databaseConfigured();
 }
 
 function createId(prefix: string) {
@@ -79,7 +108,33 @@ async function readStore(): Promise<LocalStore> {
 
   try {
     const raw = await fs.readFile(storeFile, "utf8");
-    return JSON.parse(raw) as LocalStore;
+    const parsed = JSON.parse(raw) as LocalStore;
+    let changed = false;
+    parsed.wallpapers = parsed.wallpapers.map((wp) => {
+      const cleanedImages = (wp.images ?? []).filter((img) => !isGenericStockUrl(img.imageUrl));
+      const cleanedInterior = (wp.interiorPreviewImages ?? []).filter(
+        (img) => !isGenericStockUrl(img.imageUrl)
+      );
+      if (
+        cleanedImages.length !== (wp.images ?? []).length ||
+        cleanedInterior.length !== (wp.interiorPreviewImages ?? []).length
+      ) {
+        changed = true;
+        return {
+          ...wp,
+          images: cleanedImages,
+          galleryImages: cleanedImages.filter(
+            (img) => img.type === "MAIN" || img.type === "GALLERY"
+          ),
+          interiorPreviewImages: cleanedInterior
+        };
+      }
+      return wp;
+    });
+    if (changed) {
+      await writeStore(parsed);
+    }
+    return parsed;
   } catch {
     const store = initialStore();
     await writeStore(store);
@@ -268,56 +323,95 @@ export async function deleteLocalContactMessage(id: string) {
   await writeStore(store);
 }
 
-export async function createLocalOrder(input: CheckoutInput) {
-  const store = await readStore();
-  const now = new Date().toISOString();
-  const id = createId("order");
+export async function createLocalOrder(
+  input: CheckoutInput & { userId?: string | null; receiptTokenHash?: string | null }
+) {
+  return withStoreLock(async () => {
+    const store = await readStore();
+    const now = new Date().toISOString();
+    const id = createId("order");
 
-  const items = input.items.map((item) => {
-    const wallpaper = store.wallpapers.find((entry) => entry.id === item.wallpaperId);
-    if (!wallpaper) throw new Error("One or more wallpapers are unavailable.");
-    if (item.quantity > wallpaper.stock) {
-      throw new Error(`${wallpaper.name} has only ${wallpaper.stock} rolls in stock.`);
-    }
+    const wallBreakdowns: string[] = [];
+    const items = input.items.map((item) => {
+      const wallpaper = store.wallpapers.find((entry) => entry.id === item.wallpaperId);
+      if (!wallpaper) throw new Error("One or more wallpapers are unavailable.");
 
-    const installationCost = item.installationSelected
-      ? INSTALLATION_PRICE_PER_ROLL * item.quantity
-      : 0;
-    const lineTotal = wallpaper.price * item.quantity + installationCost;
-    wallpaper.stock -= item.quantity;
+      let authoritativeQty = item.quantity;
+      if (item.walls && item.walls.length > 0) {
+        const estimate = calculateMultiWallEstimate({
+          walls: item.walls,
+          pricePerRoll: wallpaper.price,
+          includeInstallation: item.installationSelected
+        });
+        if (!estimate.allValid) {
+          throw new Error("Invalid wall dimensions supplied.");
+        }
+        authoritativeQty = Math.max(item.quantity, estimate.rollsNeeded);
+        const wallSummary = estimate.walls
+          .map(
+            (w) =>
+              `${w.label}: ${w.widthFt}×${w.heightFt}ft` +
+              (w.deductionSqFt > 0 ? ` (-${w.deductionSqFt}sq.ft)` : "")
+          )
+          .join(", ");
+        wallBreakdowns.push(
+          `${wallpaper.name} [${wallSummary} = ${estimate.netSqFt} sq.ft net, ${estimate.rollsNeeded} rolls]`
+        );
+      }
 
-    return {
-      id: createId("item"),
-      orderId: id,
-      wallpaperId: wallpaper.id,
-      quantity: item.quantity,
-      price: wallpaper.price,
-      installationSelected: item.installationSelected,
-      installationCost,
-      lineTotal,
-      wallpaper: { name: wallpaper.name }
+      if (authoritativeQty > wallpaper.stock) {
+        throw new Error(`${wallpaper.name} has only ${wallpaper.stock} rolls in stock.`);
+      }
+
+      const linePricing = calculateLineTotal({
+        price: wallpaper.price,
+        quantity: authoritativeQty,
+        installationSelected: item.installationSelected
+      });
+      wallpaper.stock -= authoritativeQty;
+
+      return {
+        id: createId("item"),
+        orderId: id,
+        wallpaperId: wallpaper.id,
+        quantity: authoritativeQty,
+        price: wallpaper.price,
+        installationSelected: item.installationSelected,
+        installationCost: linePricing.installationSubtotal,
+        lineTotal: linePricing.grandTotal,
+        wallpaper: { name: wallpaper.name }
+      };
+    });
+
+    const combinedNotes = [
+      input.notes || undefined,
+      wallBreakdowns.length ? `Wall Measurements: ${wallBreakdowns.join(" | ")}` : undefined
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const order: LocalOrder = {
+      id,
+      userId: input.userId ?? null,
+      receiptTokenHash: input.receiptTokenHash ?? null,
+      customerName: input.customerName,
+      phone: input.phone,
+      address: input.address,
+      city: "Biratnagar",
+      landmark: input.landmark || null,
+      notes: combinedNotes || null,
+      total: items.reduce((sum, item) => sum + item.lineTotal, 0),
+      installationSelected: items.some((item) => item.installationSelected),
+      status: "PENDING",
+      createdAt: now,
+      updatedAt: now,
+      items
     };
+
+    store.orders.unshift(order);
+    await writeStore(store);
+    return order;
   });
-
-  const order: LocalOrder = {
-    id,
-    customerName: input.customerName,
-    phone: input.phone,
-    address: input.address,
-    city: "Biratnagar",
-    landmark: input.landmark || null,
-    notes: input.notes || null,
-    total: items.reduce((sum, item) => sum + item.lineTotal, 0),
-    installationSelected: items.some((item) => item.installationSelected),
-    status: "PENDING",
-    createdAt: now,
-    updatedAt: now,
-    items
-  };
-
-  store.orders.unshift(order);
-  await writeStore(store);
-  return order;
 }
 
 export async function getLocalOrders() {
@@ -330,20 +424,66 @@ export async function getLocalOrderById(id: string) {
   return store.orders.find((item) => item.id === id) ?? null;
 }
 
-export async function updateLocalOrderStatus(id: string, status: LocalOrderStatus) {
-  const store = await readStore();
-  const order = store.orders.find((item) => item.id === id);
-  if (!order) throw new Error("Order not found.");
-  order.status = status;
-  order.updatedAt = new Date().toISOString();
-  await writeStore(store);
-  return order;
+const CANCELLABLE_STATUSES: ReadonlyArray<LocalOrderStatus> = [
+  "PENDING",
+  "CONFIRMED",
+  "IN_PROGRESS"
+];
+
+export async function updateLocalOrderStatus(id: string, nextStatus: LocalOrderStatus) {
+  return withStoreLock(async () => {
+    const store = await readStore();
+    const order = store.orders.find((item) => item.id === id);
+    if (!order) throw new OrderTransitionError("Order not found.", 404);
+
+    if (order.status === "COMPLETED" && nextStatus === "CANCELLED") {
+      throw new OrderTransitionError("Completed orders cannot be cancelled.", 409);
+    }
+    if (order.status === "CANCELLED" && nextStatus !== "CANCELLED") {
+      throw new OrderTransitionError(
+        "Cancelled orders cannot be reopened. Please create a new order.",
+        409
+      );
+    }
+
+    if (order.status === nextStatus) {
+      return order;
+    }
+
+    if (nextStatus === "CANCELLED" && CANCELLABLE_STATUSES.includes(order.status)) {
+      for (const item of order.items) {
+        const wallpaper = store.wallpapers.find((wp) => wp.id === item.wallpaperId);
+        if (wallpaper) {
+          wallpaper.stock += item.quantity;
+        }
+      }
+    }
+
+    order.status = nextStatus;
+    order.updatedAt = new Date().toISOString();
+    await writeStore(store);
+    return order;
+  });
 }
 
 export async function deleteLocalOrder(id: string) {
-  const store = await readStore();
-  store.orders = store.orders.filter((order) => order.id !== id);
-  await writeStore(store);
+  return withStoreLock(async () => {
+    const store = await readStore();
+    const order = store.orders.find((item) => item.id === id);
+    if (!order) throw new OrderTransitionError("Order not found.", 404);
+
+    if (CANCELLABLE_STATUSES.includes(order.status)) {
+      for (const item of order.items) {
+        const wallpaper = store.wallpapers.find((wp) => wp.id === item.wallpaperId);
+        if (wallpaper) {
+          wallpaper.stock += item.quantity;
+        }
+      }
+    }
+
+    store.orders = store.orders.filter((entry) => entry.id !== id);
+    await writeStore(store);
+  });
 }
 
 export async function getLocalDashboardStats() {

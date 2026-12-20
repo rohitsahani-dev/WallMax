@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { DatabaseUnavailableError, assertDatabaseConfigured, isPrismaConnectionError } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { sanitizeText } from "@/lib/sanitize";
@@ -10,15 +11,22 @@ import { requireAdmin } from "@/server/authz";
 import { createLocalWallpaper, localStoreEnabled } from "@/server/local-store";
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const parsed = wallpaperSearchSchema.parse({
-    q: url.searchParams.get("q") ?? undefined,
-    category: url.searchParams.get("category") ?? undefined,
-    sort: url.searchParams.get("sort") ?? undefined,
-    page: url.searchParams.get("page") ?? undefined
-  });
-  const result = await getWallpapers(parsed);
-  return NextResponse.json(result);
+  try {
+    const url = new URL(request.url);
+    const parsed = wallpaperSearchSchema.parse({
+      q: url.searchParams.get("q") ?? undefined,
+      category: url.searchParams.get("category") ?? undefined,
+      sort: url.searchParams.get("sort") ?? undefined,
+      page: url.searchParams.get("page") ?? undefined
+    });
+    const result = await getWallpapers(parsed);
+    return NextResponse.json(result);
+  } catch (error) {
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
+    return jsonError("Unable to load wallpapers.", 400);
+  }
 }
 
 export async function POST(request: Request) {
@@ -50,6 +58,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ wallpaper }, { status: 201 });
     }
 
+    assertDatabaseConfigured();
     const slug = await makeUniqueSlug(parsed.data.name, parsed.data.slug);
     const wallpaper = await prisma.wallpaper.create({
       data: {
@@ -73,6 +82,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ wallpaper }, { status: 201 });
   } catch (error) {
+    if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
+      return jsonError("Database service is temporarily unavailable.", 503);
+    }
     return jsonError(error instanceof Error ? error.message : "Unable to create wallpaper.", 400);
   }
 }

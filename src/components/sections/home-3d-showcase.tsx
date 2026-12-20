@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Box, Camera } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,25 @@ const Wallpaper3DViewer = dynamic(
 
 export function Home3DShowcase({ wallpapers }: { wallpapers: WallpaperView[] }) {
   const [selectedId, setSelectedId] = useState(wallpapers[0]?.id ?? "");
+  const [studioVisible, setStudioVisible] = useState(false);
+  const studioHostRef = useRef<HTMLDivElement | null>(null);
   const active = wallpapers.find((w) => w.id === selectedId) ?? wallpapers[0];
+
+  useEffect(() => {
+    const el = studioHostRef.current;
+    if (!el || studioVisible) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setStudioVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "260px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [studioVisible]);
 
   if (!active) return null;
 
@@ -52,7 +70,7 @@ export function Home3DShowcase({ wallpapers }: { wallpapers: WallpaperView[] }) 
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="gold">
+            <Button asChild>
               <Link href={`/ai-visualizer?wallpaper=${encodeURIComponent(active.slug)}`}>
                 <Camera className="h-4 w-4" />
                 Try in Your Room
@@ -75,7 +93,10 @@ export function Home3DShowcase({ wallpapers }: { wallpapers: WallpaperView[] }) 
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSelectedId(item.id)}
+                onClick={() => {
+                  setSelectedId(item.id);
+                  setStudioVisible(true);
+                }}
                 className={`flex min-w-[210px] shrink-0 items-center gap-3 rounded-xl border p-2.5 text-left transition sm:min-w-0 sm:shrink ${
                   selected
                     ? "border-gold-500 bg-card shadow-gold ring-2 ring-gold-500/20"
@@ -101,12 +122,25 @@ export function Home3DShowcase({ wallpapers }: { wallpapers: WallpaperView[] }) 
           })}
         </div>
 
-        <Wallpaper3DViewer
-          textureUrl={active.mainImage}
-          wallpaperName={active.name}
-          category={active.category}
-          large
-        />
+        <div ref={studioHostRef}>
+          {studioVisible ? (
+            <Wallpaper3DViewer
+              textureUrl={active.mainImage}
+              wallpaperName={active.name}
+              category={active.category}
+              large
+            />
+          ) : (
+            <div className="flex h-[360px] items-center justify-center rounded-2xl border bg-muted/40 sm:h-[490px] lg:h-[580px]">
+              <div className="text-center">
+                <Box className="mx-auto h-7 w-7 text-gold-500" />
+                <p className="mt-2.5 text-xs font-semibold text-muted-foreground">
+                  3D Architectural Wall Studio ready on scroll
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

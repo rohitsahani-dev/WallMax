@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -48,7 +49,8 @@ export function CheckoutForm() {
       items: items.map((item) => ({
         wallpaperId: item.id,
         quantity: item.quantity,
-        installationSelected: item.installationSelected
+        installationSelected: item.installationSelected,
+        ...(item.walls?.length ? { walls: item.walls } : {})
       }))
     };
 
@@ -124,16 +126,27 @@ export function CheckoutForm() {
 
         <Card className="h-fit p-5 lg:sticky lg:top-24">
           <h2 className="text-xl font-black">Order summary</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Estimated totals below are independently verified against catalog pricing when placing your order.
+          </p>
           <div className="mt-5 space-y-3 text-sm">
             {items.map((item) => (
-              <div key={item.id} className="flex justify-between gap-4">
-                <span>{item.name} × {item.quantity}</span>
-                <span className="font-semibold">{formatNpr(item.price * item.quantity)}</span>
+              <div key={item.id} className="space-y-0.5">
+                <div className="flex justify-between gap-4">
+                  <span>{item.name} × {item.quantity}</span>
+                  <span className="font-semibold tabular-nums">{formatNpr(item.price * item.quantity)}</span>
+                </div>
+                {item.walls && item.walls.length > 0 ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    {item.walls.length} wall{item.walls.length > 1 ? "s" : ""}:{" "}
+                    {item.walls.map((w, i) => `W${i + 1} ${w.widthFt}×${w.heightFt}ft`).join(", ")}
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>
           <Separator className="my-4" />
-          <div className="space-y-3 text-sm">
+          <div className="space-y-3 text-sm tabular-nums">
             <div className="flex justify-between">
               <span>Wallpaper subtotal</span>
               <span>{formatNpr(totals.wallpaperSubtotal)}</span>
@@ -144,13 +157,24 @@ export function CheckoutForm() {
             </div>
           </div>
           <Separator className="my-4" />
-          <div className="flex justify-between text-lg font-black">
-            <span>Total</span>
+          <div className="flex justify-between text-lg font-black tabular-nums">
+            <span>Confirmed COD Total</span>
             <span>{formatNpr(totals.grandTotal)}</span>
           </div>
-          <Button type="submit" variant="gold" className="mt-5 w-full" disabled={isSubmitting}>
+          <Button type="submit" className="mt-5 w-full" disabled={isSubmitting}>
             {isSubmitting ? "Placing order..." : "Place COD order"}
           </Button>
+          <p className="mt-3 text-center text-[11px] leading-5 text-muted-foreground">
+            By placing your COD order, you agree to our{" "}
+            <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">
+              Terms &amp; Conditions
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </Card>
       </div>
     </form>

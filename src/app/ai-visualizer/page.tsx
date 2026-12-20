@@ -1,14 +1,25 @@
 import type { Metadata } from "next";
 
+import { PageHero } from "@/components/sections/page-hero";
+import { BreadcrumbJsonLd } from "@/components/seo/breadcrumb-json-ld";
 import { AIRoomVisualizer } from "@/components/wallpaper/ai-room-visualizer";
 import { getWallpapers } from "@/server/wallpapers";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "AI Room Visualizer Studio",
+  title: "AI Room Wallpaper Visualizer Studio",
   description:
-    "Click or upload a photo of your room, select any wallpaper, preview it attached to your wall in real lighting, and get instant roll & installation cost estimates."
+    "Upload or capture a photo of your room wall to automatically attach wallpapers, inspect lighting and foreground object separation, and calculate multi-wall roll and Biratnagar installation pricing.",
+  alternates: {
+    canonical: "/ai-visualizer"
+  },
+  openGraph: {
+    title: "AI Room Wallpaper Visualizer | wallMax",
+    description:
+      "Preview 24+ 3D, marble, wooden, and luxury wallpapers directly on your room wall with multi-wall NPR roll estimates.",
+    type: "website"
+  }
 };
 
 type PageProps = {
@@ -24,25 +35,29 @@ export default async function AiVisualizerPage({ searchParams }: PageProps) {
     : result.items[0];
 
   return (
-    <div className="section-padding">
-      <div className="container">
-        <div className="studio-surface mb-8 rounded-3xl border p-6 sm:p-8">
-          <p className="eyebrow">wallMax Auto Wall Studio</p>
-          <h1 className="mt-2 text-3xl font-black md:text-5xl">
-            Upload your room photo &amp; see wallpaper attached automatically
-          </h1>
-          <p className="mt-3 max-w-3xl leading-7 text-muted-foreground sm:leading-8">
-            Take or upload a photo of any wall—no manual corner dragging or masking tools required.
-            wallMax automatically detects wall edges, sizes pattern repeats to proportion, adjusts
-            around furniture and decor in front, and calculates exact roll + installation cost in NPR.
-          </p>
-        </div>
+    <>
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", path: "/" },
+          { name: "AI Room Studio", path: "/ai-visualizer" }
+        ]}
+      />
+      <PageHero
+        imageSrc="/images/rooms/office.jpg"
+        imageAlt="Modern architectural studio room prepared for AI wallpaper visualization"
+        eyebrow="wallMax Auto Wall Studio"
+        title="Upload your room photo & see wallpaper fitted automatically"
+        description="Take or upload a photo of any wall—wallMax detects wall boundaries, adjusts around furniture and decor in front, and calculates multi-wall roll + Biratnagar installation pricing in NPR."
+      />
 
-        <AIRoomVisualizer
-          wallpapers={result.items}
-          initialWallpaperId={initialWallpaper?.id}
-        />
+      <div className="section-padding">
+        <div className="container">
+          <AIRoomVisualizer
+            wallpapers={result.items}
+            initialWallpaperId={initialWallpaper?.id}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

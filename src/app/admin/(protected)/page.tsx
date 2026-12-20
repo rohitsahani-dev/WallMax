@@ -2,8 +2,10 @@ import Link from "next/link";
 import { BarChart3, Hammer, MessageSquare, Package, TrendingUp } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
+import { DatabaseUnavailableError, assertDatabaseConfigured, isPrismaConnectionError } from "@/lib/env";
 import { formatNpr } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/server/authz";
 import { getLocalDashboardStats, localStoreEnabled } from "@/server/local-store";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +14,8 @@ async function getStats() {
   if (localStoreEnabled()) {
     return getLocalDashboardStats();
   }
+
+  assertDatabaseConfigured();
 
   try {
     const [orders, installationOrders, wallpapers, inquiryCount, popular] = await Promise.all([
@@ -34,19 +38,16 @@ async function getStats() {
       inquiryCount,
       popular
     };
-  } catch {
-    return {
-      totalOrders: 0,
-      revenue: 0,
-      installationOrders: 0,
-      wallpaperCount: 0,
-      inquiryCount: 0,
-      popular: []
-    };
+  } catch (error) {
+    if (isPrismaConnectionError(error)) {
+      throw new DatabaseUnavailableError("Unable to load admin metrics from PostgreSQL.");
+    }
+    throw error;
   }
 }
 
 export default async function AdminDashboardPage() {
+  await requireAdminPage("/admin");
   const stats = await getStats();
   const cards = [
     { label: "Total orders", value: stats.totalOrders, icon: Package, href: "/admin/orders" },

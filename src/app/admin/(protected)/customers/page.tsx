@@ -1,15 +1,19 @@
 import { Card } from "@/components/ui/card";
+import { assertDatabaseConfigured } from "@/lib/env";
 import { formatDate, formatNpr } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/server/authz";
 import { getLocalCustomers, localStoreEnabled } from "@/server/local-store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCustomersPage() {
+  await requireAdminPage("/admin/customers");
   const localCustomers = localStoreEnabled() ? await getLocalCustomers() : null;
   const orders = localCustomers
     ? []
-    : await prisma.order.findMany({
+    : (assertDatabaseConfigured(),
+      await prisma.order.findMany({
         orderBy: { createdAt: "desc" },
         select: {
           id: true,
@@ -19,7 +23,7 @@ export default async function AdminCustomersPage() {
           total: true,
           createdAt: true
         }
-      });
+      }));
 
   const customers =
     localCustomers ??

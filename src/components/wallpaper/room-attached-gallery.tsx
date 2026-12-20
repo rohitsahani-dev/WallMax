@@ -107,15 +107,15 @@ export function RoomAttachedGallery({
     | { kind: "photo"; image: WallpaperImageView; label: string };
 
   const slides: Slide[] = [
-    ...ROOM_EXAMPLE_PRESETS.map((preset) => ({
-      kind: "preset" as const,
-      preset,
-      label: `${preset.roomType} Preview`
-    })),
     ...interiorPreviewImages.map((image, idx) => ({
       kind: "photo" as const,
       image,
-      label: image.alt || `Room Photo ${idx + 1}`
+      label: image.alt || `Installed Room Photo ${idx + 1}`
+    })),
+    ...ROOM_EXAMPLE_PRESETS.map((preset) => ({
+      kind: "preset" as const,
+      preset,
+      label: `${preset.roomType} Digital Preview`
     }))
   ];
 
@@ -143,11 +143,20 @@ export function RoomAttachedGallery({
           />
         )}
 
-        <div className="absolute left-3 top-3 flex items-center gap-2">
+        <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2">
           <Badge variant="gold" className="gap-1 shadow">
             <Sparkles className="h-3 w-3" />
             {current.label}
           </Badge>
+          {current.kind === "preset" ? (
+            <span className="rounded-full bg-black/75 px-2.5 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur">
+              Digital Room Simulation
+            </span>
+          ) : (
+            <span className="rounded-full bg-emerald-700/90 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
+              Genuine Installation
+            </span>
+          )}
         </div>
 
         <Button
@@ -213,8 +222,8 @@ export function RoomAttachedGallery({
               sizes="140px"
               className="object-cover"
             />
-            <span className="absolute inset-x-0 bottom-0 truncate bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-              {slide.kind === "preset" ? slide.preset.roomType : "Real Photo"}
+            <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+              {slide.kind === "preset" ? `${slide.preset.roomType} Sim` : "Installed Photo"}
             </span>
           </button>
         ))}

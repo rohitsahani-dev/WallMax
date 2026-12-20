@@ -1,11 +1,14 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
-import { LoginForm } from "@/components/admin/login-form";
 import { auth } from "@/auth";
+import { LoginForm } from "@/components/admin/login-form";
+import { getAuthSecret } from "@/lib/auth-secret";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminLoginPage() {
-  const session = await auth();
+  const session = getAuthSecret() ? await auth() : null;
   if (session?.user?.role === "ADMIN") redirect("/admin");
 
   return (
@@ -16,4 +19,3 @@ export default async function AdminLoginPage() {
     </div>
   );
 }
-

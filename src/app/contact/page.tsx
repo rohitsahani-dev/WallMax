@@ -3,14 +3,18 @@ import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 
 import { ContactForm } from "@/components/contact/contact-form";
 import { MapSection } from "@/components/sections/map-section";
+import { BreadcrumbJsonLd } from "@/components/seo/breadcrumb-json-ld";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { BUSINESS } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: "Contact",
+  title: "Contact wallMax — Biratnagar Wallpaper Studio",
   description:
-    "Contact wallMax for wallpaper sales and wallpaper installation service in Biratnagar."
+    "Contact wallMax for 3D, luxury, and modern wallpaper orders and installation scheduling in Biratnagar, Nepal.",
+  alternates: {
+    canonical: "/contact"
+  }
 };
 
 export default function ContactPage() {
@@ -18,6 +22,12 @@ export default function ContactPage() {
 
   return (
     <>
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Contact", path: "/contact" }
+        ]}
+      />
       <section className="section-padding">
         <div className="container grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
           <div>
@@ -54,7 +64,7 @@ export default function ContactPage() {
                 <span className="font-semibold">{BUSINESS.hours}</span>
               </div>
             </div>
-            <Button asChild variant="gold" className="mt-6">
+            <Button asChild className="mt-6">
               <a href={BUSINESS.directionsUrl} target="_blank" rel="noreferrer">Get directions</a>
             </Button>
           </div>

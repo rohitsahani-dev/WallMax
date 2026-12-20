@@ -57,7 +57,7 @@ export function ContactForm() {
         <Textarea id="message" {...register("message")} placeholder="Tell us about your wall, room, or wallpaper need." />
         {errors.message ? <p className="text-sm text-destructive">{errors.message.message}</p> : null}
       </div>
-      <Button type="submit" variant="gold" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting}>
         {isSubmitting ? "Sending..." : "Send message"}
       </Button>
     </form>
