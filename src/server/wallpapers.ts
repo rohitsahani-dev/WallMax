@@ -46,6 +46,7 @@ function serializeWallpaper(wallpaper: WallpaperWithImages): WallpaperView {
     stock: wallpaper.stock,
     category: wallpaper.category,
     featured: wallpaper.featured,
+    isAvailable: wallpaper.isAvailable,
     views: wallpaper.views,
     createdAt: wallpaper.createdAt.toISOString(),
     images,
@@ -75,7 +76,7 @@ export const getFeaturedWallpapers = cache(async () => {
 
   try {
     const wallpapers = await prisma.wallpaper.findMany({
-      where: { featured: true },
+      where: { featured: true, isAvailable: true },
       include: { images: true },
       orderBy: [{ views: "desc" }, { createdAt: "desc" }],
       take: 6
@@ -120,6 +121,7 @@ export async function getWallpapers({
 
   try {
     const where = {
+      isAvailable: true,
       ...(q
         ? {
             OR: [
@@ -165,7 +167,7 @@ export const getWallpaperBySlug = cache(async (slug: string) => {
       include: { images: true }
     });
 
-    if (!wallpaper) return null;
+    if (!wallpaper || !wallpaper.isAvailable) return null;
 
     await prisma.wallpaper
       .update({ where: { id: wallpaper.id }, data: { views: { increment: 1 } } })
@@ -187,6 +189,7 @@ export async function getRelatedWallpapers(wallpaper: WallpaperView) {
   try {
     const related = await prisma.wallpaper.findMany({
       where: {
+        isAvailable: true,
         category: wallpaper.category,
         NOT: { id: wallpaper.id }
       },
@@ -212,7 +215,10 @@ export async function getAllWallpaperSlugs() {
   assertDatabaseConfigured();
 
   try {
-    const wallpapers = await prisma.wallpaper.findMany({ select: { slug: true } });
+    const wallpapers = await prisma.wallpaper.findMany({
+      where: { isAvailable: true },
+      select: { slug: true }
+    });
     return wallpapers.map((wallpaper) => wallpaper.slug);
   } catch (error) {
     if (isProductionBuildPhase()) {

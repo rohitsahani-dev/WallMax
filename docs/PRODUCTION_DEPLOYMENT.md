@@ -66,6 +66,8 @@ npx prisma migrate status
 Current migrations in `prisma/migrations/`:
 1. `20261220000000_init` — Base tables (`User`, `Wallpaper`, `WallpaperImage`, `Order`, `OrderItem`, `ContactMessage`), enums, indexes, and foreign keys.
 2. `20261220000001_order_receipt_privacy` — Non-destructive `ALTER TABLE "Order"` adding nullable `receiptTokenHash` and nullable `userId` (`ON DELETE SET NULL`), plus `Order_userId_idx`.
+3. `20261220000002_order_idempotency` — Non-destructive `ALTER TABLE "Order"` adding nullable `idempotencyKey` (`Order_idempotencyKey_key` unique index) and nullable `idempotencyRequestHash`.
+4. `20261220000003_admin_operations_fields` — Non-destructive `ALTER TABLE` adding `Wallpaper.isAvailable` (`DEFAULT true`) and `ContactMessage.isRead` / `ContactMessage.isResolved` (`DEFAULT false`) with indexes.
 
 ### Case A — Brand-New Empty PostgreSQL Database
 ```bash
@@ -81,20 +83,21 @@ If the tables from `20261220000000_init` already exist, **do not re-run `2026122
 # 1. Mark the baseline migration as already applied without altering existing tables/rows
 npx prisma migrate resolve --applied 20261220000000_init
 
-# 2. Verify status shows only 20261220000001_order_receipt_privacy pending
+# 2. Verify status shows 20261220000001_order_receipt_privacy and 20261220000002_order_idempotency pending
 npx prisma migrate status
 
-# 3. Apply the Phase 1.1 additive ALTER TABLE migration safely
+# 3. Apply the additive ALTER TABLE migrations safely
 npx prisma migrate deploy
 ```
 
 ### Case C — Existing Post-Phase-1.1 Database (`userId` and `receiptTokenHash` Already Present)
-Verify the columns exist first (`\d "Order"` in `psql`), then mark both migrations resolved:
+Verify the columns exist first (`\d "Order"` in `psql`), then mark the prior two migrations resolved before deploying Phase 4 idempotency:
 
 ```bash
 npx prisma migrate resolve --applied 20261220000000_init
 npx prisma migrate resolve --applied 20261220000001_order_receipt_privacy
 npx prisma migrate status
+npx prisma migrate deploy
 ```
 
 ---

@@ -60,7 +60,14 @@ export const getAuthorizedOrderReceipt = cache(async (id: string, queryToken?: s
     return null;
   }
 
-  const { receiptTokenHash: _omitted, ...safeOrder } = order;
+  const {
+    receiptTokenHash: _omitted,
+    idempotencyRequestHash: _omittedHash,
+    idempotencyKey: _omittedKey,
+    ...safeOrder
+  } = order;
   void _omitted;
+  void _omittedHash;
+  void _omittedKey;
   return safeOrder;
 });

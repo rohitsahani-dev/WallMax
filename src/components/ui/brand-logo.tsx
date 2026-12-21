@@ -52,8 +52,8 @@ export function BrandLogo({
   className?: string;
 }) {
   return (
-    <span className={cn("inline-flex min-w-0 items-center gap-2 sm:gap-2.5", className)}>
-      <BrandMark className="h-8 w-8 sm:h-10 sm:w-10" />
+    <span className={cn("inline-flex min-w-0 items-center gap-1.5 min-[375px]:gap-2 sm:gap-2.5", className)}>
+      <BrandMark className="h-7 w-7 min-[375px]:h-8 min-[375px]:w-8 sm:h-10 sm:w-10" />
       <span className="min-w-0 leading-tight">
         <span
           className={cn(
@@ -66,7 +66,7 @@ export function BrandLogo({
         </span>
         <span
           className={cn(
-            "block truncate text-[8px] font-bold uppercase tracking-[0.11em] min-[375px]:text-[9.5px] min-[375px]:tracking-[0.18em]",
+            "block whitespace-nowrap text-[7.5px] font-bold uppercase tracking-[0.06em] min-[375px]:text-[8.5px] min-[375px]:tracking-[0.11em] sm:text-[9.5px] sm:tracking-[0.18em]",
             inverted ? "text-pine-300" : "text-muted-foreground"
           )}
         >

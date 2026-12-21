@@ -363,7 +363,7 @@ export function HomeHero() {
             <m.div
               aria-hidden="true"
               style={{ opacity: introOpacity }}
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#252622]/80 via-[#252622]/20 to-transparent"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#252622]/90 via-[#252622]/50 via-[38%] to-transparent"
             />
 
             {/* Phase A: Room Introduction Editorial Headline, Immediate CTA & Scroll Prompt */}
@@ -374,7 +374,7 @@ export function HomeHero() {
             >
               <div className="mx-auto flex max-w-6xl flex-col gap-4 md:flex-row md:items-end md:justify-between">
                 <div className="max-w-xl">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#C4A48A] sm:text-[11px]">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-[#F5F3EE]/95 [text-shadow:0_1px_6px_rgba(20,21,18,0.7)] sm:text-[11px]">
                     {BUSINESS.name} Architectural Studio · {BUSINESS.location}
                   </p>
                   <h1 className="mt-2 font-display text-3xl font-semibold leading-[1.06] text-[#F5F3EE] sm:text-5xl lg:text-6xl">

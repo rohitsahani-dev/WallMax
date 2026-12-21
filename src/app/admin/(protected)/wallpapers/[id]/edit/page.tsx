@@ -41,6 +41,7 @@ export default async function EditWallpaperPage({ params }: PageProps) {
           stock: wallpaper.stock,
           category: wallpaper.category,
           featured: wallpaper.featured,
+          isAvailable: wallpaper.isAvailable ?? true,
           images: wallpaper.images.map((image) => ({
             id: image.id ?? image.imageUrl,
             imageUrl: image.imageUrl,

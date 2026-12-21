@@ -18,6 +18,8 @@ export default async function AdminInquiriesPage() {
     name: item.name,
     phone: item.phone,
     message: item.message,
+    isRead: item.isRead ?? false,
+    isResolved: item.isResolved ?? false,
     createdAt: typeof item.createdAt === "string" ? item.createdAt : item.createdAt.toISOString()
   }));
 
@@ -26,7 +28,7 @@ export default async function AdminInquiriesPage() {
       <div className="mb-6">
         <h2 className="text-2xl font-black">Customer inquiries</h2>
         <p className="mt-2 text-muted-foreground">
-          Review contact requests submitted by Biratnagar customers.
+          Review contact requests submitted by Biratnagar customers, track read/resolved states, and call directly.
         </p>
       </div>
       <InquiriesList inquiries={inquiries} />

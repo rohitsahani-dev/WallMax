@@ -48,7 +48,7 @@ export function Header() {
           wallMax Biratnagar · Live 3D Wallpapers &amp; Auto AI Wall Studio · Professional Pasting NPR 600/roll
         </div>
       ) : null}
-      <div className="container flex h-16 items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4">
+      <div className="container flex h-16 items-center justify-between gap-1.5 px-2.5 sm:gap-4 sm:px-4">
         <Link href="/" className="flex min-w-0 items-center" aria-label={`${BUSINESS.name} home`}>
           <BrandLogo subtitle="Architectural Walls" />
         </Link>
@@ -78,7 +78,7 @@ export function Header() {
             })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+        <div className="flex shrink-0 items-center gap-0 sm:gap-1.5">
           <Button
             asChild
             size="sm"
@@ -86,8 +86,8 @@ export function Header() {
           >
             <Link href="/wallpapers">Explore Wallpapers</Link>
           </Button>
-          <ThemeToggle />
-          <Button asChild variant="ghost" size="icon" className="relative" title="Wishlist">
+          <ThemeToggle className="h-9 w-9 sm:h-10 sm:w-10" />
+          <Button asChild variant="ghost" size="icon" className="relative h-9 w-9 sm:h-10 sm:w-10" title="Wishlist">
             <Link href="/wishlist" aria-label="Wishlist">
               <Heart className="h-4 w-4" />
               {mounted && wishlistCount > 0 ? (
@@ -97,7 +97,7 @@ export function Header() {
               ) : null}
             </Link>
           </Button>
-          <Button asChild variant="ghost" size="icon" className="relative" title="Cart">
+          <Button asChild variant="ghost" size="icon" className="relative h-9 w-9 sm:h-10 sm:w-10" title="Cart">
             <Link href="/cart" aria-label="Cart">
               <ShoppingBag className="h-4 w-4" />
               {mounted && cartCount > 0 ? (
@@ -111,7 +111,7 @@ export function Header() {
             type="button"
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="h-9 w-9 sm:h-10 sm:w-10 lg:hidden"
             aria-label="Open menu"
             onClick={() => setOpen((value) => !value)}
           >

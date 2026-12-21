@@ -2,8 +2,65 @@ import "server-only";
 
 import crypto from "node:crypto";
 
+import type { CheckoutInput } from "@/lib/validations";
+
 export function hashReceiptToken(token: string): string {
   return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+/**
+ * Computes a canonical SHA-256 fingerprint for a checkout payload + optional authenticated user.
+ * Used to verify whether a retried idempotencyKey matches the original order request.
+ */
+export function computeCheckoutRequestHash(
+  input: {
+    userId?: string | null;
+    customerName: string;
+    phone: string;
+    address: string;
+    landmark?: string | null;
+    notes?: string | null;
+    items: CheckoutInput["items"];
+  }
+): string {
+  const canonical = {
+    userId: input.userId ?? null,
+    customerName: input.customerName.trim(),
+    phone: input.phone.trim(),
+    address: input.address.trim(),
+    city: "Biratnagar",
+    landmark: input.landmark?.trim() || null,
+    notes: input.notes?.trim() || null,
+    items: input.items.map((item) => ({
+      wallpaperId: item.wallpaperId,
+      quantity: item.quantity,
+      installationSelected: Boolean(item.installationSelected),
+      walls: (item.walls ?? []).map((wall) => ({
+        widthFt: Number(wall.widthFt),
+        heightFt: Number(wall.heightFt),
+        deductionSqFt: Number(wall.deductionSqFt ?? 0)
+      }))
+    }))
+  };
+
+  return crypto.createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
+}
+
+export function extractCookieValue(cookieHeader: string | null, name: string): string | null {
+  if (!cookieHeader) return null;
+  const prefix = `${name}=`;
+  for (const part of cookieHeader.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      const raw = trimmed.slice(prefix.length);
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        return raw;
+      }
+    }
+  }
+  return null;
 }
 
 /**

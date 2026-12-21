@@ -32,6 +32,7 @@ type InitialWallpaper = {
   stock: number;
   category: string;
   featured: boolean;
+  isAvailable?: boolean;
   images: Array<{
     id: string;
     imageUrl: string;
@@ -72,11 +73,13 @@ export function WallpaperForm({ initialWallpaper }: { initialWallpaper?: Initial
       stock: initialWallpaper?.stock ?? 0,
       category: (initialWallpaper?.category as WallpaperFormValues["category"]) ?? "Modern",
       featured: initialWallpaper?.featured ?? false,
+      isAvailable: initialWallpaper?.isAvailable ?? true,
       images
     }
   });
 
   const featured = watch("featured");
+  const isAvailable = watch("isAvailable");
 
   useEffect(() => {
     setValue("images", images);
@@ -192,6 +195,19 @@ export function WallpaperForm({ initialWallpaper }: { initialWallpaper?: Initial
               <p className="mt-1 text-xs text-muted-foreground">Show on homepage</p>
             </div>
             <Switch id="featured" checked={featured} onCheckedChange={(checked) => setValue("featured", checked)} />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border p-4 md:col-span-2">
+            <div>
+              <Label htmlFor="isAvailable">Available for sale</Label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                When off, this wallpaper is hidden from public storefront and blocked from new checkout orders.
+              </p>
+            </div>
+            <Switch
+              id="isAvailable"
+              checked={Boolean(isAvailable)}
+              onCheckedChange={(checked) => setValue("isAvailable", checked)}
+            />
           </div>
         </div>
       </Card>

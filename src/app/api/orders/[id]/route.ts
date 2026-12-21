@@ -9,14 +9,15 @@ import {
   OrderTransitionError,
   deleteLocalOrder,
   localStoreEnabled,
-  updateLocalOrderStatus
+  updateLocalOrderStatus,
+  validateOrderTransition
 } from "@/server/local-store";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-const CANCELLABLE_STATUSES = ["PENDING", "CONFIRMED", "IN_PROGRESS"] as const;
+const CANCELLABLE_STATUSES = ["PENDING", "CONFIRMED"] as const;
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await requireAdmin();
@@ -33,8 +34,15 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     if (localStoreEnabled()) {
       const order = await updateLocalOrderStatus(id, nextStatus);
-      const { receiptTokenHash: _omitted, ...safeLocalOrder } = order;
+      const {
+        receiptTokenHash: _omitted,
+        idempotencyRequestHash: _omittedHash,
+        idempotencyKey: _omittedKey,
+        ...safeLocalOrder
+      } = order;
       void _omitted;
+      void _omittedHash;
+      void _omittedKey;
       return NextResponse.json({ order: safeLocalOrder });
     }
 
@@ -53,16 +61,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         throw new OrderTransitionError("Order not found.", 404);
       }
 
-      if (existing.status === "COMPLETED" && nextStatus === "CANCELLED") {
-        throw new OrderTransitionError("Completed orders cannot be cancelled.", 409);
-      }
-
-      if (existing.status === "CANCELLED" && nextStatus !== "CANCELLED") {
-        throw new OrderTransitionError(
-          "Cancelled orders cannot be reopened. Please create a new order.",
-          409
-        );
-      }
+      validateOrderTransition(existing.status, nextStatus);
 
       if (existing.status === nextStatus) {
         return tx.order.findUniqueOrThrow({ where: { id } });
@@ -96,8 +95,15 @@ export async function PATCH(request: Request, context: RouteContext) {
       });
     });
 
-    const { receiptTokenHash: _omitted, ...safeOrder } = order;
+    const {
+      receiptTokenHash: _omitted,
+      idempotencyRequestHash: _omittedHash,
+      idempotencyKey: _omittedKey,
+      ...safeOrder
+    } = order;
     void _omitted;
+    void _omittedHash;
+    void _omittedKey;
     return NextResponse.json({ order: safeOrder });
   } catch (error) {
     if (error instanceof OrderTransitionError) {
@@ -134,6 +140,13 @@ export async function DELETE(request: Request, context: RouteContext) {
 
         if (!existing) {
           throw new OrderTransitionError("Order not found.", 404);
+        }
+
+        if (existing.status === "IN_PROGRESS" || existing.status === "COMPLETED") {
+          throw new OrderTransitionError(
+            "In-progress and completed orders cannot be deleted.",
+            409
+          );
         }
 
         if (

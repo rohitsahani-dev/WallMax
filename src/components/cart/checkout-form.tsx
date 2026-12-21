@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,11 +22,44 @@ import { formatNpr } from "@/lib/format";
 
 type CheckoutFormInput = z.infer<typeof checkoutCustomerSchema>;
 
+function createIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `wm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function CheckoutForm() {
   const router = useRouter();
   const items = useCartStore((state) => state.items);
   const clearCart = useCartStore((state) => state.clearCart);
   const totals = useMemo(() => calculateCartTotals(items), [items]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastCartSignatureRef = useRef<string>("");
+
+  const cartSignature = useMemo(
+    () =>
+      JSON.stringify(
+        items.map((item) => ({
+          id: item.id,
+          quantity: item.quantity,
+          installationSelected: item.installationSelected,
+          walls: item.walls ?? []
+        }))
+      ),
+    [items]
+  );
+
+  useEffect(() => {
+    if (lastCartSignatureRef.current && lastCartSignatureRef.current !== cartSignature) {
+      idempotencyKeyRef.current = createIdempotencyKey();
+    }
+    lastCartSignatureRef.current = cartSignature;
+  }, [cartSignature]);
+
   const {
     register,
     handleSubmit,
@@ -39,36 +72,69 @@ export function CheckoutForm() {
   });
 
   async function onSubmit(values: CheckoutFormInput) {
+    if (submitLockRef.current) return;
+
     if (!items.length) {
       toast.error("Your cart is empty.");
       return;
     }
 
-    const payload = {
-      ...values,
-      items: items.map((item) => ({
-        wallpaperId: item.id,
-        quantity: item.quantity,
-        installationSelected: item.installationSelected,
-        ...(item.walls?.length ? { walls: item.walls } : {})
-      }))
-    };
-
-    const response = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    const data = await response.json();
-
-    if (!response.ok) {
-      toast.error(data.error ?? "Could not place order.");
-      return;
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createIdempotencyKey();
     }
 
-    clearCart();
-    toast.success("Order placed successfully.");
-    router.push(`/order-success/${data.orderId}`);
+    submitLockRef.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const payload = {
+        idempotencyKey: idempotencyKeyRef.current,
+        ...values,
+        items: items.map((item) => ({
+          wallpaperId: item.id,
+          quantity: item.quantity,
+          installationSelected: item.installationSelected,
+          ...(item.walls?.length ? { walls: item.walls } : {})
+        }))
+      };
+
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const message =
+          typeof data?.error === "string" && data.error.trim().length > 0
+            ? data.error
+            : "Could not place order. Please review your details and retry.";
+
+        if (response.status === 409 && message.toLowerCase().includes("idempotency")) {
+          idempotencyKeyRef.current = createIdempotencyKey();
+        }
+
+        setSubmitError(message);
+        toast.error(message);
+        return;
+      }
+
+      idempotencyKeyRef.current = null;
+      clearCart();
+      toast.success("Order placed successfully.");
+      router.push(`/order-success/${data.orderId}`);
+    } catch {
+      const retryMessage =
+        "Network error while placing your order. Your cart is preserved — please try again to safely retry without duplicate charges.";
+      setSubmitError(retryMessage);
+      toast.error(retryMessage);
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   if (!items.length) {
@@ -82,7 +148,7 @@ export function CheckoutForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="container section-padding">
+    <form onSubmit={handleSubmit(onSubmit)} className="container section-padding pb-24 md:pb-16">
       <div className="mb-8">
         <p className="eyebrow">Checkout</p>
         <h1 className="mt-3 text-3xl font-black md:text-5xl">Cash on delivery in Biratnagar</h1>
@@ -161,8 +227,16 @@ export function CheckoutForm() {
             <span>Confirmed COD Total</span>
             <span>{formatNpr(totals.grandTotal)}</span>
           </div>
-          <Button type="submit" className="mt-5 w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Placing order..." : "Place COD order"}
+          {submitError ? (
+            <div
+              role="alert"
+              className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs leading-5 text-destructive"
+            >
+              {submitError}
+            </div>
+          ) : null}
+          <Button type="submit" className="mt-5 w-full" disabled={isSubmitting || submitting}>
+            {isSubmitting || submitting ? "Placing order..." : "Place COD order"}
           </Button>
           <p className="mt-3 text-center text-[11px] leading-5 text-muted-foreground">
             By placing your COD order, you agree to our{" "}

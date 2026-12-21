@@ -1,16 +1,19 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { DatabaseUnavailableError, assertDatabaseConfigured, isPrismaConnectionError } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { sanitizeText } from "@/lib/sanitize";
 import { assertSameOrigin, jsonError } from "@/lib/security";
-import { wallpaperInputSchema } from "@/lib/validations";
+import { wallpaperInputSchema, wallpaperOperationalPatchSchema } from "@/lib/validations";
 import { makeUniqueSlug } from "@/server/wallpapers";
 import { requireAdmin } from "@/server/authz";
 import {
+  OrderTransitionError,
   deleteLocalWallpaper,
   getLocalWallpaperById,
   localStoreEnabled,
+  patchLocalWallpaperOperations,
   updateLocalWallpaper
 } from "@/server/local-store";
 
@@ -50,6 +53,31 @@ export async function PATCH(request: Request, context: RouteContext) {
     assertSameOrigin(request);
     const { id } = await context.params;
     const json = await request.json();
+
+    // Partial operational patch (stock, price, featured, isAvailable)
+    const isFullPayload =
+      json && typeof json === "object" && ("name" in json || "images" in json || "description" in json);
+
+    if (!isFullPayload) {
+      const opParsed = wallpaperOperationalPatchSchema.safeParse(json);
+      if (!opParsed.success) {
+        return jsonError(opParsed.error.issues[0]?.message ?? "Invalid stock or product update.");
+      }
+
+      if (localStoreEnabled()) {
+        const wallpaper = await patchLocalWallpaperOperations(id, opParsed.data);
+        return NextResponse.json({ wallpaper });
+      }
+
+      assertDatabaseConfigured();
+      const wallpaper = await prisma.wallpaper.update({
+        where: { id },
+        data: opParsed.data,
+        include: { images: true }
+      });
+      return NextResponse.json({ wallpaper });
+    }
+
     const parsed = wallpaperInputSchema.safeParse(json);
     if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Invalid wallpaper.");
     if (!parsed.data.images.some((image) => image.type === "MAIN")) {
@@ -83,6 +111,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           stock: parsed.data.stock,
           category: parsed.data.category,
           featured: parsed.data.featured,
+          isAvailable: parsed.data.isAvailable,
           images: {
             create: parsed.data.images.map((image) => ({
               imageUrl: image.imageUrl,
@@ -97,6 +126,12 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     return NextResponse.json({ wallpaper });
   } catch (error) {
+    if (error instanceof OrderTransitionError) {
+      return jsonError(error.message, error.statusCode);
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return jsonError("Wallpaper not found.", 404);
+    }
     if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
       return jsonError("Database service is temporarily unavailable.", 503);
     }
@@ -119,6 +154,18 @@ export async function DELETE(request: Request, context: RouteContext) {
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof OrderTransitionError) {
+      return jsonError(error.message, error.statusCode);
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2025") return jsonError("Wallpaper not found.", 404);
+      if (error.code === "P2003") {
+        return jsonError(
+          "Cannot delete a wallpaper referenced by existing orders. Mark it unavailable instead.",
+          409
+        );
+      }
+    }
     if (error instanceof DatabaseUnavailableError || isPrismaConnectionError(error)) {
       return jsonError("Database service is temporarily unavailable.", 503);
     }

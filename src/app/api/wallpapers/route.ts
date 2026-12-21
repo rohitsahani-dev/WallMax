@@ -69,6 +69,7 @@ export async function POST(request: Request) {
         stock: parsed.data.stock,
         category: parsed.data.category,
         featured: parsed.data.featured,
+        isAvailable: parsed.data.isAvailable,
         images: {
           create: parsed.data.images.map((image) => ({
             imageUrl: image.imageUrl,

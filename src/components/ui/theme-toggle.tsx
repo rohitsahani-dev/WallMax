@@ -5,7 +5,7 @@ import { useTheme } from "next-themes";
 
 import { Button } from "@/components/ui/button";
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
   const isDark = theme === "dark";
 
@@ -14,6 +14,7 @@ export function ThemeToggle() {
       type="button"
       variant="ghost"
       size="icon"
+      className={className}
       aria-label="Toggle dark mode"
       title="Toggle dark mode"
       onClick={() => setTheme(isDark ? "light" : "dark")}

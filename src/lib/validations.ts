@@ -42,8 +42,34 @@ export const wallpaperInputSchema = z.object({
   stock: z.coerce.number().int().min(0).max(100000),
   category: z.enum(WALLPAPER_CATEGORIES),
   featured: z.coerce.boolean().default(false),
+  isAvailable: z.coerce.boolean().default(true),
   images: z.array(wallpaperImageInputSchema).min(1, "Add at least one image.")
 });
+
+export const wallpaperOperationalPatchSchema = z
+  .object({
+    stock: z.coerce.number().int().min(0, "Stock cannot be negative.").max(100000).optional(),
+    price: z.coerce.number().int().positive("Price must be greater than 0.").max(500000).optional(),
+    featured: z.boolean().optional(),
+    isAvailable: z.boolean().optional()
+  })
+  .refine(
+    (data) =>
+      data.stock !== undefined ||
+      data.price !== undefined ||
+      data.featured !== undefined ||
+      data.isAvailable !== undefined,
+    { message: "Provide at least one operational field to update." }
+  );
+
+export const contactMessageStatusSchema = z
+  .object({
+    isRead: z.boolean().optional(),
+    isResolved: z.boolean().optional()
+  })
+  .refine((data) => data.isRead !== undefined || data.isResolved !== undefined, {
+    message: "Provide isRead or isResolved."
+  });
 
 export const wallMeasurementSchema = z
   .object({
@@ -63,6 +89,13 @@ export const orderItemInputSchema = z.object({
 });
 
 export const checkoutSchema = z.object({
+  idempotencyKey: z
+    .string()
+    .trim()
+    .min(16, "Invalid checkout idempotency key.")
+    .max(128, "Invalid checkout idempotency key.")
+    .regex(/^[A-Za-z0-9_-]+$/, "Invalid checkout idempotency key.")
+    .optional(),
   customerName: z.string().min(2).max(90),
   phone: z.string().regex(phoneRegex, "Enter a valid Nepal phone number."),
   address: z.string().min(6).max(220),

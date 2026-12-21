@@ -7,9 +7,11 @@ import { requireAdminPage } from "@/server/authz";
 const adminLinks = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/wallpapers", label: "Wallpapers" },
+  { href: "/admin/inventory", label: "Inventory" },
   { href: "/admin/orders", label: "Orders" },
+  { href: "/admin/inquiries", label: "Inquiries" },
   { href: "/admin/customers", label: "Customers" },
-  { href: "/admin/inquiries", label: "Inquiries" }
+  { href: "/admin/content", label: "Storefront" }
 ];
 
 export default async function AdminProtectedLayout({
