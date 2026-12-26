@@ -2,23 +2,6 @@ import type { WallpaperView } from "@/types/domain";
 
 const now = new Date("2026-02-15T10:00:00.000Z").toISOString();
 
-const previewLiving =
-  "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=85";
-const previewLounge =
-  "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85";
-const previewMarble =
-  "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=1200&q=85";
-const previewTv =
-  "https://images.unsplash.com/photo-1600607688969-a5bfcd646154?auto=format&fit=crop&w=1200&q=85";
-const previewBedroom =
-  "https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=1200&q=85";
-const previewMinimal =
-  "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85";
-const previewFloral =
-  "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1200&q=85";
-const previewKids =
-  "https://images.unsplash.com/photo-1602872030490-4a484a7b3ba6?auto=format&fit=crop&w=1200&q=85";
-
 function makeItem(item: {
   id: string;
   name: string;
@@ -30,11 +13,15 @@ function makeItem(item: {
   featured: boolean;
   views: number;
   mainImage: string;
-  roomImages: Array<{ imageUrl: string; alt: string }>;
+  roomImages?: Array<{ imageUrl: string; alt: string }>;
 }): WallpaperView {
   const images = [
-    { imageUrl: item.mainImage, alt: `${item.name} swatch texture`, type: "MAIN" as const },
-    ...item.roomImages.map((r) => ({ ...r, type: "INTERIOR_PREVIEW" as const }))
+    {
+      imageUrl: item.mainImage,
+      alt: `${item.name} — ${item.category} wallpaper swatch texture`,
+      type: "MAIN" as const
+    },
+    ...(item.roomImages ?? []).map((r) => ({ ...r, type: "INTERIOR_PREVIEW" as const }))
   ];
   return {
     ...item,
@@ -58,11 +45,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "3D",
     featured: true,
     views: 312,
-    mainImage: "/images/wallpapers/geometric-3d-prism.jpg",
-    roomImages: [
-      { imageUrl: previewLiving, alt: "3D architectural feature wall in modern living room" },
-      { imageUrl: previewLounge, alt: "3D geometric wall behind lounge seating" }
-    ]
+    mainImage: "/images/wallpapers/geometric-3d-prism.jpg"
   }),
   makeItem({
     id: "wp-3d-fluted-travertine",
@@ -75,8 +58,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "3D",
     featured: true,
     views: 268,
-    mainImage: "/images/wallpapers/fluted-3d-travertine.jpg",
-    roomImages: [{ imageUrl: previewMarble, alt: "Fluted accent wall in modern bedroom" }]
+    mainImage: "/images/wallpapers/fluted-3d-travertine.jpg"
   }),
   makeItem({
     id: "wp-3d-charcoal-wave",
@@ -89,8 +71,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "3D",
     featured: true,
     views: 245,
-    mainImage: "/images/wallpapers/charcoal-3d-wave.jpg",
-    roomImages: [{ imageUrl: previewTv, alt: "Dark 3D textured TV wall interior" }]
+    mainImage: "/images/wallpapers/charcoal-3d-wave.jpg"
   }),
   makeItem({
     id: "wp-3d-hexagon-relief",
@@ -103,8 +84,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "3D",
     featured: false,
     views: 198,
-    mainImage: "/images/wallpapers/hexagon-3d-relief.png",
-    roomImages: [{ imageUrl: previewTv, alt: "3D hexagon wall behind lounge" }]
+    mainImage: "/images/wallpapers/hexagon-3d-relief.png"
   }),
   makeItem({
     id: "wp-3d-origami-diamond",
@@ -117,8 +97,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "3D",
     featured: false,
     views: 174,
-    mainImage: "/images/wallpapers/origami-3d-diamond.png",
-    roomImages: [{ imageUrl: previewMinimal, alt: "3D origami diamond accent wall" }]
+    mainImage: "/images/wallpapers/origami-3d-diamond.png"
   }),
   makeItem({
     id: "wp-3d-ribbed-oak-brass",
@@ -131,8 +110,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "3D",
     featured: false,
     views: 215,
-    mainImage: "/images/wallpapers/ribbed-3d-oak-brass.png",
-    roomImages: [{ imageUrl: previewLiving, alt: "3D ribbed oak and brass feature wall" }]
+    mainImage: "/images/wallpapers/ribbed-3d-oak-brass.png"
   }),
   makeItem({
     id: "wp-3d-isometric-cubes",
@@ -145,8 +123,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "3D",
     featured: false,
     views: 156,
-    mainImage: "/images/wallpapers/isometric-3d-cubes.png",
-    roomImages: [{ imageUrl: previewLounge, alt: "Geometric 3D cube wall in lounge" }]
+    mainImage: "/images/wallpapers/isometric-3d-cubes.png"
   }),
 
   // Luxury Collection (3 designs)
@@ -161,11 +138,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Luxury",
     featured: true,
     views: 194,
-    mainImage: "/images/wallpapers/aurelia-gold-damask.jpg",
-    roomImages: [
-      { imageUrl: previewLiving, alt: "Luxury living room interior preview" },
-      { imageUrl: previewLounge, alt: "Elegant bedroom wallpaper preview" }
-    ]
+    mainImage: "/images/wallpapers/aurelia-gold-damask.jpg"
   }),
   makeItem({
     id: "wp-luxury-navy-artdeco",
@@ -178,8 +151,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Luxury",
     featured: false,
     views: 162,
-    mainImage: "/images/wallpapers/navy-gold-artdeco.png",
-    roomImages: [{ imageUrl: previewBedroom, alt: "Royal navy gold art deco bedroom" }]
+    mainImage: "/images/wallpapers/navy-gold-artdeco.png"
   }),
   makeItem({
     id: "wp-luxury-champagne-herringbone",
@@ -192,8 +164,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Luxury",
     featured: false,
     views: 149,
-    mainImage: "/images/wallpapers/champagne-herringbone.png",
-    roomImages: [{ imageUrl: previewLiving, alt: "Champagne herringbone living room" }]
+    mainImage: "/images/wallpapers/champagne-herringbone.png"
   }),
 
   // Marble Collection (3 designs)
@@ -208,8 +179,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Marble",
     featured: true,
     views: 178,
-    mainImage: "/images/wallpapers/pearl-marble-vein.jpg",
-    roomImages: [{ imageUrl: previewMarble, alt: "Marble wallpaper living room preview" }]
+    mainImage: "/images/wallpapers/pearl-marble-vein.jpg"
   }),
   makeItem({
     id: "wp-marble-nero-gold",
@@ -222,8 +192,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Marble",
     featured: false,
     views: 204,
-    mainImage: "/images/wallpapers/nero-gold-marble.png",
-    roomImages: [{ imageUrl: previewTv, alt: "Black and gold marble TV accent wall" }]
+    mainImage: "/images/wallpapers/nero-gold-marble.png"
   }),
   makeItem({
     id: "wp-marble-emerald-jade",
@@ -236,8 +205,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Marble",
     featured: false,
     views: 138,
-    mainImage: "/images/wallpapers/emerald-jade-marble.png",
-    roomImages: [{ imageUrl: previewMarble, alt: "Emerald onyx marble feature wall" }]
+    mainImage: "/images/wallpapers/emerald-jade-marble.png"
   }),
 
   // Modern Collection (3 designs)
@@ -252,8 +220,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Modern",
     featured: true,
     views: 142,
-    mainImage: "/images/wallpapers/modern-ash-linen.jpg",
-    roomImages: [{ imageUrl: previewBedroom, alt: "Modern bedroom wallpaper preview" }]
+    mainImage: "/images/wallpapers/modern-ash-linen.jpg"
   }),
   makeItem({
     id: "wp-modern-nordic-terrazzo",
@@ -266,8 +233,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Modern",
     featured: false,
     views: 129,
-    mainImage: "/images/wallpapers/nordic-terrazzo.png",
-    roomImages: [{ imageUrl: previewMinimal, alt: "Nordic terrazzo modern living space" }]
+    mainImage: "/images/wallpapers/nordic-terrazzo.png"
   }),
   makeItem({
     id: "wp-modern-bauhaus-geo",
@@ -280,8 +246,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Modern",
     featured: false,
     views: 118,
-    mainImage: "/images/wallpapers/bauhaus-modern-geo.png",
-    roomImages: [{ imageUrl: previewLiving, alt: "Bauhaus geometric feature wall" }]
+    mainImage: "/images/wallpapers/bauhaus-modern-geo.png"
   }),
 
   // Minimal Collection (2 designs)
@@ -296,8 +261,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Minimal",
     featured: false,
     views: 121,
-    mainImage: "/images/wallpapers/venetian-minimal-plaster.png",
-    roomImages: [{ imageUrl: previewMinimal, alt: "Minimalist living space with warm plaster finish" }]
+    mainImage: "/images/wallpapers/venetian-minimal-plaster.png"
   }),
   makeItem({
     id: "wp-minimal-japandi-sand",
@@ -310,8 +274,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Minimal",
     featured: false,
     views: 112,
-    mainImage: "/images/wallpapers/japandi-sand-linen.png",
-    roomImages: [{ imageUrl: previewBedroom, alt: "Japandi grasscloth minimal bedroom" }]
+    mainImage: "/images/wallpapers/japandi-sand-linen.png"
   }),
 
   // Floral Collection (2 designs)
@@ -326,8 +289,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Floral",
     featured: false,
     views: 109,
-    mainImage: "/images/wallpapers/blush-floral-garden.jpg",
-    roomImages: [{ imageUrl: previewFloral, alt: "Floral bedroom preview" }]
+    mainImage: "/images/wallpapers/blush-floral-garden.jpg"
   }),
   makeItem({
     id: "wp-floral-tropical-botanical",
@@ -340,8 +302,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Floral",
     featured: false,
     views: 136,
-    mainImage: "/images/wallpapers/tropical-botanical-leaf.png",
-    roomImages: [{ imageUrl: previewFloral, alt: "Botanical sage leaf feature wall" }]
+    mainImage: "/images/wallpapers/tropical-botanical-leaf.png"
   }),
 
   // Wooden Texture Collection (2 designs)
@@ -356,8 +317,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Wooden Texture",
     featured: false,
     views: 134,
-    mainImage: "/images/wallpapers/walnut-wooden-texture.png",
-    roomImages: [{ imageUrl: previewTv, alt: "Wood wallpaper TV wall preview" }]
+    mainImage: "/images/wallpapers/walnut-wooden-texture.png"
   }),
   makeItem({
     id: "wp-wood-teak-chevron",
@@ -370,8 +330,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Wooden Texture",
     featured: false,
     views: 117,
-    mainImage: "/images/wallpapers/teak-chevron-wood.png",
-    roomImages: [{ imageUrl: previewTv, alt: "Smoked teak chevron wood accent wall" }]
+    mainImage: "/images/wallpapers/teak-chevron-wood.png"
   }),
 
   // Kids Collection (2 designs)
@@ -386,8 +345,7 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Kids",
     featured: false,
     views: 88,
-    mainImage: "/images/wallpapers/kids-sky-adventure.jpg",
-    roomImages: [{ imageUrl: previewKids, alt: "Kids room interior preview" }]
+    mainImage: "/images/wallpapers/kids-sky-adventure.jpg"
   }),
   makeItem({
     id: "wp-kids-pastel-rainbow",
@@ -400,7 +358,6 @@ export const demoWallpapers: WallpaperView[] = [
     category: "Kids",
     featured: false,
     views: 94,
-    mainImage: "/images/wallpapers/pastel-rainbow-kids.png",
-    roomImages: [{ imageUrl: previewKids, alt: "Pastel rainbow nursery wall" }]
+    mainImage: "/images/wallpapers/pastel-rainbow-kids.png"
   })
 ];

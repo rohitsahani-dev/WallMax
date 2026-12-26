@@ -6,7 +6,6 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   BedDouble,
   Camera,
-  Eye,
   Layers,
   Lightbulb,
   Maximize2,
@@ -14,7 +13,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Ruler,
   Sofa,
   Sparkles,
   Sun,
@@ -22,9 +20,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { STANDARD_ROLL_USABLE_SQFT, STANDARD_ROLL_WIDTH_M } from "@/lib/constants";
+import { STANDARD_ROLL_WIDTH_M } from "@/lib/constants";
 import { getSameOriginImageUrl } from "@/lib/room-visualizer-cv";
 
 type LightingMode = "daylight" | "warm" | "spotlight";
@@ -33,12 +30,8 @@ type CameraPreset = "angle" | "front" | "closeup" | "wide";
 type WallWrapMode = "single" | "corner" | "alcove";
 type FinishMode = "matte" | "satin" | "metallic";
 
-const WALL_SIZE_PRESETS = [
-  { id: "compact", label: "10×8 ft", widthFt: 10, heightFt: 8 },
-  { id: "standard", label: "12×9.5 ft", widthFt: 12, heightFt: 9.5 },
-  { id: "living", label: "16×10 ft", widthFt: 16, heightFt: 10 },
-  { id: "grand", label: "20×11 ft", widthFt: 20, heightFt: 11 }
-] as const;
+const STUDIO_WALL_WIDTH_M = 12 * 0.3048;
+const STUDIO_WALL_HEIGHT_M = 9.5 * 0.3048;
 
 function createFloorTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -74,7 +67,7 @@ function buildReliefTexturesFromImage(img: HTMLImageElement): {
   bumpTex: THREE.CanvasTexture;
   normalTex: THREE.CanvasTexture;
 } {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -151,15 +144,11 @@ export function Wallpaper3DViewer({
   textureUrl,
   wallpaperName,
   category,
-  defaultWallWidthFt = 12,
-  defaultWallHeightFt = 9.5,
   large = true
 }: {
   textureUrl: string;
   wallpaperName: string;
   category: string;
-  defaultWallWidthFt?: number;
-  defaultWallHeightFt?: number;
   large?: boolean;
 }) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -173,24 +162,9 @@ export function Wallpaper3DViewer({
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>("angle");
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [wallPresetIdx, setWallPresetIdx] = useState<number>(() => {
-    const match = WALL_SIZE_PRESETS.findIndex(
-      (p) => Math.abs(p.widthFt - defaultWallWidthFt) < 1 && Math.abs(p.heightFt - defaultWallHeightFt) < 2
-    );
-    return match >= 0 ? match : 1;
-  });
   const [reliefDepth, setReliefDepth] = useState<number>(category === "3D" ? 2.0 : 1.15);
-  const [patternScale, setPatternScale] = useState<number>(1);
-  const patternScaleRef = useRef(patternScale);
-  patternScaleRef.current = patternScale;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const activeSize = WALL_SIZE_PRESETS[wallPresetIdx] ?? WALL_SIZE_PRESETS[1];
-  const estimatedRolls = Math.max(
-    1,
-    Math.ceil((activeSize.widthFt * activeSize.heightFt) / STANDARD_ROLL_USABLE_SQFT)
-  );
 
   const sceneRefs = useRef<{
     renderer?: THREE.WebGLRenderer;
@@ -218,8 +192,8 @@ export function Wallpaper3DViewer({
     wallWidthM: number;
     wallHeightM: number;
   }>({
-    wallWidthM: activeSize.widthFt * 0.3048,
-    wallHeightM: activeSize.heightFt * 0.3048
+    wallWidthM: STUDIO_WALL_WIDTH_M,
+    wallHeightM: STUDIO_WALL_HEIGHT_M
   });
 
   useEffect(() => {
@@ -249,8 +223,8 @@ export function Wallpaper3DViewer({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#ece8e0");
 
-    const wallW = activeSize.widthFt * 0.3048;
-    const wallH = activeSize.heightFt * 0.3048;
+    const wallW = STUDIO_WALL_WIDTH_M;
+    const wallH = STUDIO_WALL_HEIGHT_M;
 
     const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 45);
     camera.position.set(2.35, 1.6, Math.max(3.6, wallW * 0.96));
@@ -532,13 +506,22 @@ export function Wallpaper3DViewer({
       refsSnapshot.colorTex?.dispose();
       refsSnapshot.bumpTex?.dispose();
       refsSnapshot.normalTex?.dispose();
-      wallpaperMat.dispose();
-      sidePlainMat.dispose();
-      coveStripMat.dispose();
-      floorMat.dispose();
+
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (mat) mat.dispose();
+          }
+        }
+      });
+
+      scene.clear();
       renderer.dispose();
+      container.innerHTML = "";
     };
-  }, [activeSize.heightFt, activeSize.widthFt]);
+  }, []);
 
   // Swap wallpaper texture & 3D normal map without recreating the WebGL context
   useEffect(() => {
@@ -568,9 +551,8 @@ export function Wallpaper3DViewer({
       colorTex.needsUpdate = true;
 
       const { bumpTex, normalTex } = buildReliefTexturesFromImage(img);
-      const scale = patternScaleRef.current;
-      const rollsAcross = Math.max(1.5, ((refs.wallWidthM / STANDARD_ROLL_WIDTH_M) * 0.65) / scale);
-      const rollsDown = Math.max(1.2, ((refs.wallHeightM / STANDARD_ROLL_WIDTH_M) * 0.65) / scale);
+      const rollsAcross = Math.max(1.5, (refs.wallWidthM / STANDARD_ROLL_WIDTH_M) * 0.65);
+      const rollsDown = Math.max(1.2, (refs.wallHeightM / STANDARD_ROLL_WIDTH_M) * 0.65);
 
       colorTex.repeat.set(rollsAcross, rollsDown);
       bumpTex.repeat.set(rollsAcross, rollsDown);
@@ -596,7 +578,7 @@ export function Wallpaper3DViewer({
     return () => {
       active = false;
     };
-  }, [activeSize.heightFt, activeSize.widthFt, textureUrl]);
+  }, [textureUrl]);
 
   useEffect(() => {
     const refs = sceneRefs.current;
@@ -614,14 +596,6 @@ export function Wallpaper3DViewer({
         refs.wallpaperMat.metalness = 0.38;
       }
       refs.wallpaperMat.needsUpdate = true;
-    }
-
-    if (refs.colorTex && refs.bumpTex && refs.normalTex) {
-      const rollsAcross = Math.max(1.5, ((refs.wallWidthM / STANDARD_ROLL_WIDTH_M) * 0.65) / patternScale);
-      const rollsDown = Math.max(1.2, ((refs.wallHeightM / STANDARD_ROLL_WIDTH_M) * 0.65) / patternScale);
-      refs.colorTex.repeat.set(rollsAcross, rollsDown);
-      refs.bumpTex.repeat.set(rollsAcross, rollsDown);
-      refs.normalTex.repeat.set(rollsAcross, rollsDown);
     }
 
     if (refs.leftWallMesh && refs.rightWallMesh && refs.wallpaperMat && refs.sidePlainMat) {
@@ -670,7 +644,7 @@ export function Wallpaper3DViewer({
       refs.tvGroup.visible = propMode === "tv";
       refs.bedroomGroup.visible = propMode === "bedroom";
     }
-  }, [autoRotate, finishMode, ledCoveOn, lighting, patternScale, propMode, reliefDepth, wrapMode]);
+  }, [autoRotate, finishMode, ledCoveOn, lighting, propMode, reliefDepth, wrapMode]);
 
   // Trigger resize when toggling fullscreen
   useEffect(() => {
@@ -734,14 +708,15 @@ export function Wallpaper3DViewer({
       }
     >
       {/* Top Studio Bar */}
-      <div className="flex flex-col gap-2.5 border-b bg-muted/45 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 sm:py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="gold" className="gap-1">
-            <Sparkles className="h-3 w-3" />
+      <div className="flex flex-col gap-2 border-b border-border bg-card px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-foreground">
+            <Sparkles className="h-3.5 w-3.5 text-[#A47755]" />
             3D Architectural Studio
-          </Badge>
-          <span className="text-xs font-semibold text-muted-foreground">
-            {activeSize.label} ({estimatedRolls} rolls) · Drag to orbit
+          </span>
+          <span className="hidden h-3 w-px bg-border sm:inline-block" />
+          <span className="text-[11px] font-medium text-muted-foreground">
+            Drag to orbit · Scroll to zoom
           </span>
         </div>
 
@@ -771,7 +746,7 @@ export function Wallpaper3DViewer({
           <Button
             type="button"
             size="sm"
-            variant={autoRotate ? "gold" : "outline"}
+            variant={autoRotate ? "default" : "outline"}
             className="h-8 px-2.5 text-xs sm:h-7"
             onClick={() => setAutoRotate((v) => !v)}
             title="Toggle auto-orbit"
@@ -806,9 +781,10 @@ export function Wallpaper3DViewer({
       </div>
 
       {/* Main 3D WebGL Canvas */}
-      <div className={`relative w-full bg-[#ece8e0] ${stageHeightClass}`}>
+      <div className={`relative w-full bg-[#F5F3EE] ${stageHeightClass}`}>
         <div
           ref={mountRef}
+          role="region"
           aria-label={`${wallpaperName} interactive 3D room preview`}
           className="h-full w-full cursor-grab active:cursor-grabbing"
         />
@@ -825,20 +801,20 @@ export function Wallpaper3DViewer({
         ) : null}
       </div>
 
-      {/* Expanded Multi-Function Controls Dock */}
-      <div className="grid grid-cols-1 gap-3 border-t bg-muted/25 p-3 sm:grid-cols-2 sm:gap-4 sm:p-4 lg:grid-cols-3 xl:grid-cols-6">
+      {/* Architectural Studio Controls Dock */}
+      <div className="grid grid-cols-1 divide-y divide-border border-t border-border bg-card sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-[1fr_1fr_1fr_1.28fr] xl:divide-x">
         {/* 1. Lighting + LED Cove */}
-        <div>
+        <div className="p-3 sm:p-3.5">
           <div className="mb-1.5 flex items-center justify-between">
-            <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              <Lightbulb className="h-3.5 w-3.5 text-gold-500" />
-              Lighting
+            <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+              <Lightbulb className="h-3.5 w-3.5 text-[#A47755]" />
+              01 · Lighting
             </p>
             <button
               type="button"
               onClick={() => setLedCoveOn((v) => !v)}
               className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold transition ${
-                ledCoveOn ? "bg-gold-500 text-white" : "bg-muted text-muted-foreground"
+                ledCoveOn ? "bg-[#252622] text-[#F5F3EE] dark:bg-[#A47755]" : "bg-muted text-muted-foreground"
               }`}
             >
               <Sun className="h-2.5 w-2.5" />
@@ -868,10 +844,10 @@ export function Wallpaper3DViewer({
         </div>
 
         {/* 2. Room Furniture Staging */}
-        <div>
-          <p className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            <Sofa className="h-3.5 w-3.5 text-gold-500" />
-            Staging
+        <div className="p-3 sm:p-3.5">
+          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            <Sofa className="h-3.5 w-3.5 text-[#A47755]" />
+            02 · Staging
           </p>
           <div className="grid grid-cols-4 gap-1">
             <Button
@@ -916,10 +892,10 @@ export function Wallpaper3DViewer({
         </div>
 
         {/* 3. Wall Wrap Layout */}
-        <div>
-          <p className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            <Layers className="h-3.5 w-3.5 text-gold-500" />
-            Wall Wrap
+        <div className="p-3 sm:p-3.5">
+          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            <Layers className="h-3.5 w-3.5 text-[#A47755]" />
+            03 · Wall Wrap
           </p>
           <div className="grid grid-cols-3 gap-1">
             {(
@@ -943,33 +919,11 @@ export function Wallpaper3DViewer({
           </div>
         </div>
 
-        {/* 4. Real Wall Size in 3D */}
-        <div>
-          <p className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            <Ruler className="h-3.5 w-3.5 text-gold-500" />
-            Wall Size
-          </p>
-          <div className="grid grid-cols-4 gap-1">
-            {WALL_SIZE_PRESETS.map((preset, idx) => (
-              <Button
-                key={preset.id}
-                type="button"
-                size="sm"
-                variant={wallPresetIdx === idx ? "default" : "outline"}
-                className="h-7 px-1 text-[10px]"
-                onClick={() => setWallPresetIdx(idx)}
-              >
-                {preset.widthFt}ft
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        {/* 5. Finish Sheen + 3D Relief */}
-        <div>
-          <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
-            <span className="uppercase tracking-wider">Relief {Math.round((reliefDepth / 2.5) * 100)}%</span>
-            <div className="flex gap-1">
+        {/* 4. Finish Sheen + 3D Relief + Reset */}
+        <div className="p-3 sm:p-3.5">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold text-muted-foreground">
+            <span className="whitespace-nowrap font-mono uppercase tracking-[0.14em]">04 · Relief {Math.round((reliefDepth / 2.5) * 100)}%</span>
+            <div className="flex flex-wrap items-center gap-1">
               {(["matte", "satin", "metallic"] as const).map((f) => (
                 <button
                   key={f}
@@ -982,6 +936,23 @@ export function Wallpaper3DViewer({
                   {f === "metallic" ? "Foil" : f}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setReliefDepth(category === "3D" ? 2.0 : 1.15);
+                  setFinishMode(category === "Luxury" ? "metallic" : category === "3D" ? "satin" : "matte");
+                  setWrapMode("corner");
+                  setLighting("daylight");
+                  setLedCoveOn(true);
+                  setAutoRotate(false);
+                  applyCameraPreset("angle");
+                }}
+                aria-label="Reset 3D view and finish"
+                className="ml-0.5 inline-flex items-center gap-0.5 whitespace-nowrap text-[10px] font-bold text-gold-700 hover:underline dark:text-gold-300"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset
+              </button>
             </div>
           </div>
           <input
@@ -991,41 +962,8 @@ export function Wallpaper3DViewer({
             step={0.1}
             value={reliefDepth}
             onChange={(e) => setReliefDepth(Number(e.target.value))}
-            className="w-full accent-[#a86b34]"
-          />
-        </div>
-
-        {/* 6. Pattern Scale & Reset */}
-        <div>
-          <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
-            <span className="flex items-center gap-1 uppercase tracking-wider">
-              <Eye className="h-3 w-3 text-gold-500" />
-              Scale {patternScale.toFixed(1)}×
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setPatternScale(1);
-                setReliefDepth(category === "3D" ? 2.0 : 1.15);
-                setWrapMode("corner");
-                setLedCoveOn(true);
-                setAutoRotate(false);
-                applyCameraPreset("angle");
-              }}
-              className="inline-flex items-center gap-1 text-[10px] font-bold text-gold-500 hover:underline"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Reset
-            </button>
-          </div>
-          <input
-            type="range"
-            min={0.6}
-            max={1.8}
-            step={0.05}
-            value={patternScale}
-            onChange={(e) => setPatternScale(Number(e.target.value))}
-            className="w-full accent-[#a86b34]"
+            aria-label="3D surface relief depth"
+            className="w-full accent-[#A47755]"
           />
         </div>
       </div>

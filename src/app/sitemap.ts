@@ -3,6 +3,8 @@ import type { MetadataRoute } from "next";
 import { BUSINESS } from "@/lib/constants";
 import { getAllWallpaperSlugs } from "@/server/wallpapers";
 
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const slugs = await getAllWallpaperSlugs();
   const base = BUSINESS.siteUrl.replace(/\/$/, "");
@@ -13,6 +15,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/ai-visualizer",
     "/about",
     "/contact",
+    "/privacy",
+    "/terms",
     ...slugs.map((slug) => `/wallpapers/${slug}`)
   ].map((path) => ({
     url: `${base}${path}`,

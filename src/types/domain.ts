@@ -16,6 +16,7 @@ export type WallpaperView = {
   stock: number;
   category: string;
   featured: boolean;
+  isAvailable?: boolean;
   views: number;
   createdAt: string;
   images: WallpaperImageView[];

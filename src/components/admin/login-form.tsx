@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Lock } from "lucide-react";
+import { AlertTriangle, Lock } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -19,7 +19,14 @@ type LoginInput = z.infer<typeof loginSchema>;
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") ?? "/admin";
+  const rawCallback = searchParams.get("callbackUrl") ?? "/admin";
+  const callbackUrl =
+    rawCallback.startsWith("/") &&
+    !rawCallback.startsWith("//") &&
+    !rawCallback.startsWith("/admin/login")
+      ? rawCallback
+      : "/admin";
+  const routeError = searchParams.get("error");
   const {
     register,
     handleSubmit,
@@ -52,6 +59,23 @@ export function LoginForm() {
         <h1 className="mt-4 text-2xl font-black">Admin sign in</h1>
         <p className="mt-2 text-sm text-muted-foreground">Secure dashboard access for wallMax.</p>
       </div>
+      {routeError === "AccessDenied" ? (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Access denied. Administrator privileges are required for this area.</span>
+        </div>
+      ) : routeError === "AuthConfig" ? (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Authentication is unavailable until AUTH_SECRET is configured on the server.</span>
+        </div>
+      ) : null}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
@@ -63,7 +87,7 @@ export function LoginForm() {
           <Input id="password" type="password" autoComplete="current-password" {...register("password")} />
           {errors.password ? <p className="text-sm text-destructive">{errors.password.message}</p> : null}
         </div>
-        <Button type="submit" className="w-full" variant="gold" disabled={isSubmitting}>
+        <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? "Checking..." : "Sign in"}
         </Button>
       </form>

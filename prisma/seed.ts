@@ -6,17 +6,29 @@ import { demoWallpapers } from "../src/lib/demo-data";
 const prisma = new PrismaClient();
 
 async function main() {
-  const adminEmail = process.env.ADMIN_EMAIL ?? "admin@ssinteriors.com";
-  const adminPassword = process.env.ADMIN_PASSWORD ?? "ChangeThisStrongPassword123!";
-  const adminName = process.env.ADMIN_NAME ?? "SS Interiors Admin";
+  const isProd = process.env.NODE_ENV === "production";
+  const adminEmail = (process.env.ADMIN_EMAIL ?? (isProd ? "" : "admin@wallmax.com"))
+    .trim()
+    .toLowerCase();
+  const adminPassword =
+    process.env.ADMIN_PASSWORD ?? (isProd ? "" : "ChangeThisStrongPassword123!");
+  const adminName = (process.env.ADMIN_NAME ?? "wallMax Admin").trim();
+
+  if (!adminEmail || !adminPassword) {
+    throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD must be set before seeding in production.");
+  }
+  if (isProd && adminPassword === "ChangeThisStrongPassword123!") {
+    throw new Error("Refusing to seed default placeholder ADMIN_PASSWORD in production.");
+  }
+
   const password = await bcrypt.hash(adminPassword, 12);
 
   await prisma.user.upsert({
-    where: { email: adminEmail.toLowerCase() },
+    where: { email: adminEmail },
     update: { name: adminName, password, role: "ADMIN" },
     create: {
       name: adminName,
-      email: adminEmail.toLowerCase(),
+      email: adminEmail,
       password,
       role: "ADMIN"
     }

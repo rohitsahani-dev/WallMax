@@ -1,8 +1,17 @@
+"use client";
+
 import { MessageCircle } from "lucide-react";
+import { usePathname } from "next/navigation";
 
 import { BUSINESS } from "@/lib/constants";
 
 export function WhatsAppFloat() {
+  const pathname = usePathname();
+
+  if (pathname.startsWith("/checkout") || pathname.startsWith("/admin")) {
+    return null;
+  }
+
   const message = encodeURIComponent("Hello wallMax, I want to inquire about wallpapers.");
   return (
     <a

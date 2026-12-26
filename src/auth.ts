@@ -2,22 +2,14 @@ import NextAuth, { type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 
+import { edgeAuthConfig } from "@/auth.config";
+import { getAuthSecret, isLocalDevFallbackAllowed } from "@/lib/auth-secret";
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations";
 import { localStoreEnabled } from "@/server/local-store";
 
 export const authConfig = {
-  trustHost: true,
-  secret:
-    process.env.AUTH_SECRET ??
-    (localStoreEnabled() ? "local-development-auth-secret-for-wallmax-only" : undefined),
-  session: {
-    strategy: "jwt",
-    maxAge: 60 * 60 * 8
-  },
-  pages: {
-    signIn: "/admin/login"
-  },
+  ...edgeAuthConfig,
   providers: [
     Credentials({
       name: "Admin credentials",
@@ -26,12 +18,23 @@ export const authConfig = {
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
+        if (!getAuthSecret()) return null;
+
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
 
         if (localStoreEnabled()) {
-          const adminEmail = (process.env.ADMIN_EMAIL ?? "admin@wallmax.com").toLowerCase();
-          const adminPassword = process.env.ADMIN_PASSWORD ?? "ChangeThisStrongPassword123!";
+          const allowDevDefaults = isLocalDevFallbackAllowed();
+          const adminEmail = (
+            process.env.ADMIN_EMAIL ?? (allowDevDefaults ? "admin@wallmax.com" : "")
+          )
+            .trim()
+            .toLowerCase();
+          const adminPassword =
+            process.env.ADMIN_PASSWORD ??
+            (allowDevDefaults ? "ChangeThisStrongPassword123!" : "");
+
+          if (!adminEmail || !adminPassword) return null;
 
           if (parsed.data.email === adminEmail && parsed.data.password === adminPassword) {
             return {
@@ -61,20 +64,7 @@ export const authConfig = {
         };
       }
     })
-  ],
-  callbacks: {
-    jwt({ token, user }) {
-      if (user?.role) token.role = user.role;
-      return token;
-    },
-    session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.sub ?? "";
-        session.user.role = token.role ?? "CUSTOMER";
-      }
-      return session;
-    }
-  }
+  ]
 } satisfies NextAuthConfig;
 
 export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);

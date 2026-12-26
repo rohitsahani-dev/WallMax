@@ -31,7 +31,7 @@ export function MapSection() {
             </div>
           </div>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild variant="gold">
+            <Button asChild>
               <a href={BUSINESS.directionsUrl} target="_blank" rel="noreferrer">
                 <ExternalLink className="h-4 w-4" />
                 Get directions

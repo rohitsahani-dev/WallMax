@@ -61,6 +61,12 @@ export function CartPageClient() {
                         <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-sm">
                           {item.category} · {formatNpr(item.price)} / roll
                         </p>
+                        {item.walls && item.walls.length > 0 ? (
+                          <p className="mt-0.5 text-[11px] font-medium text-gold-700 dark:text-gold-300">
+                            {item.walls.length} wall{item.walls.length > 1 ? "s" : ""}:{" "}
+                            {item.walls.map((w, idx) => `W${idx + 1} ${w.widthFt}×${w.heightFt}ft`).join(", ")}
+                          </p>
+                        ) : null}
                       </div>
                       <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label="Remove item" onClick={() => removeItem(item.id)}>
                         <Trash2 className="h-4 w-4" />
@@ -107,7 +113,7 @@ export function CartPageClient() {
             <span>Grand total</span>
             <span>{formatNpr(totals.grandTotal)}</span>
           </div>
-          <Button asChild className="mt-5 w-full" variant="gold">
+          <Button asChild className="mt-5 w-full">
             <Link href="/checkout">Proceed to checkout</Link>
           </Button>
         </Card>

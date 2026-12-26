@@ -53,24 +53,34 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))"
         },
-        // Brushed Cognac-Bronze & Champagne Architectural accent palette
-        gold: {
-          50: "#fbf7f1",
-          100: "#f3e7d6",
-          300: "#d4ae80",
-          500: "#a86b34",
-          700: "#824f22",
-          900: "#3b210b"
+        // Modern Architectural Luxury semantic tokens
+        ivory: "#F5F3EE",
+        stone: "#D8D3C9",
+        charcoal: "#252622",
+        "warm-grey": "#77766F",
+        bronze: {
+          DEFAULT: "#A47755",
+          light: "#C4A48A",
+          dark: "#7E583B"
         },
-        // Gallery Obsidian Charcoal & Warm Stone architectural neutrals
+        // Muted Bronze scale mapped cleanly onto shared accent utilities (no yellow/gold)
+        gold: {
+          50: "#F5F3EE",
+          100: "#EAE5DC",
+          300: "#C4A48A",
+          500: "#A47755",
+          700: "#7E583B",
+          900: "#3E2B1C"
+        },
+        // Warm Ivory -> Natural Stone -> Warm Grey -> Soft Charcoal neutral scale
         pine: {
-          50: "#f5f3ef",
-          100: "#e7e3dc",
-          300: "#9b958c",
-          500: "#46433f",
-          700: "#262523",
-          900: "#17171a",
-          950: "#0d0d10"
+          50: "#F5F3EE",
+          100: "#D8D3C9",
+          300: "#A8A69E",
+          500: "#77766F",
+          700: "#363732",
+          900: "#252622",
+          950: "#252622"
         }
       },
       borderRadius: {
@@ -79,12 +89,12 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)"
       },
       boxShadow: {
-        premium: "0 20px 55px -16px rgba(13, 13, 16, 0.14)",
-        gold: "0 10px 28px -8px rgba(168, 107, 52, 0.28)"
+        premium: "0 18px 48px -18px rgba(37, 38, 34, 0.12)",
+        gold: "0 10px 26px -10px rgba(164, 119, 85, 0.18)"
       },
       backgroundImage: {
         "luxury-line":
-          "linear-gradient(135deg, rgba(23,23,26,0.04), rgba(168,107,52,0.09))"
+          "linear-gradient(135deg, rgba(37,38,34,0.03), rgba(164,119,85,0.06))"
       }
     }
   },

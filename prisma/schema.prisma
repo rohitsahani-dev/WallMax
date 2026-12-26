@@ -34,6 +34,7 @@ model User {
   role      Role     @default(CUSTOMER)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  orders    Order[]
 }
 
 model Wallpaper {
@@ -45,6 +46,7 @@ model Wallpaper {
   stock       Int
   category    String
   featured    Boolean          @default(false)
+  isAvailable Boolean          @default(true)
   views       Int              @default(0)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -53,6 +55,7 @@ model Wallpaper {
 
   @@index([category])
   @@index([featured])
+  @@index([isAvailable])
   @@index([views])
 }
 
@@ -70,8 +73,13 @@ model WallpaperImage {
 }
 
 model Order {
-  id                   String      @id @default(cuid())
-  customerName         String
+  id                     String      @id @default(cuid())
+  userId                 String?
+  user                   User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  receiptTokenHash       String?
+  idempotencyKey         String?     @unique
+  idempotencyRequestHash String?
+  customerName           String
   phone                String
   address              String
   city                 String      @default("Biratnagar")
@@ -84,6 +92,7 @@ model Order {
   updatedAt            DateTime    @updatedAt
   items                OrderItem[]
 
+  @@index([userId])
   @@index([phone])
   @@index([status])
   @@index([createdAt])
@@ -106,12 +115,15 @@ model OrderItem {
 }
 
 model ContactMessage {
-  id        String   @id @default(cuid())
-  name      String
-  phone     String
-  message   String
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  name       String
+  phone      String
+  message    String
+  isRead     Boolean  @default(false)
+  isResolved Boolean  @default(false)
+  createdAt  DateTime @default(now())
 
   @@index([phone])
+  @@index([isResolved])
   @@index([createdAt])
 }

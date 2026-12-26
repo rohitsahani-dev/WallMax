@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Camera } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PageHero } from "@/components/sections/page-hero";
+import { BreadcrumbJsonLd } from "@/components/seo/breadcrumb-json-ld";
 import { WallpaperCard } from "@/components/wallpaper/wallpaper-card";
 import { WallpaperFilters } from "@/components/wallpaper/wallpaper-filters";
 import { BUSINESS } from "@/lib/constants";
@@ -13,9 +15,12 @@ import { getWallpapers } from "@/server/wallpapers";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Wallpapers in Biratnagar",
+  title: "Wallpapers in Biratnagar — 3D, Luxury, Marble & Modern Collection",
   description:
-    "Browse modern, luxury, minimal, floral, 3D, kids, marble, and wooden texture wallpapers with installation service in Biratnagar."
+    "Browse 24 designer wallpapers in Biratnagar across 3D sculpted relief, luxury damask, marble, wooden slat, modern linen, floral, and kids collections with NPR 600/roll installation.",
+  alternates: {
+    canonical: "/wallpapers"
+  }
 };
 
 type PageProps = {
@@ -33,29 +38,40 @@ export default async function WallpapersPage({ searchParams }: PageProps) {
   const wallpapers = await getWallpapers({ ...parsed, pageSize: 12 });
 
   return (
-    <div className="section-padding">
-      <div className="container">
-        <div className="studio-surface mb-8 flex flex-col justify-between gap-4 rounded-3xl border p-6 sm:p-8 md:flex-row md:items-end">
-          <div className="max-w-3xl">
-            <p className="eyebrow">Wallpaper collection</p>
-            <h1 className="mt-2 text-3xl font-black md:text-5xl">Wallpaper in Biratnagar</h1>
-            <p className="mt-3 leading-7 text-muted-foreground sm:leading-8">
-              Browse {wallpapers.total} curated designs from {BUSINESS.name} across 3D sculpted,
-              luxury, marble, modern, minimal, floral, wooden, and kids styles.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm font-semibold text-muted-foreground">
+    <>
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Wallpapers", path: "/wallpapers" }
+        ]}
+      />
+      <PageHero
+        imageSrc="/images/rooms/tv-wall.jpg"
+        imageAlt="Modern TV feature lounge interior in Biratnagar"
+        eyebrow="wallMax Wallpaper Collection"
+        title="Designer Wallpapers in Biratnagar"
+        description={`Explore ${wallpapers.total} curated designs from ${BUSINESS.name} across 3D sculpted relief, luxury damask, marble veining, wooden textures, modern linen, floral, minimal, and kids styles.`}
+        actions={
+          <>
+            <span className="rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur">
               Showing {wallpapers.items.length} of {wallpapers.total} designs
-            </p>
-            <Button asChild variant="gold" size="sm">
+            </span>
+            <Button
+              asChild
+              size="sm"
+              className="min-h-10 bg-[#F5F3EE] text-[#252622] hover:bg-[#D8D3C9] dark:bg-[#F5F3EE] dark:text-[#252622] dark:hover:bg-[#D8D3C9]"
+            >
               <Link href="/ai-visualizer">
                 <Camera className="h-3.5 w-3.5" />
                 AI Room Studio
               </Link>
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
+
+      <div className="section-padding">
+        <div className="container">
 
         <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-muted" />}>
           <WallpaperFilters />
@@ -92,8 +108,9 @@ export default async function WallpapersPage({ searchParams }: PageProps) {
             );
           })}
         </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

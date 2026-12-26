@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 
 import { WallpaperForm } from "@/components/admin/wallpaper-form";
+import { assertDatabaseConfigured } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/server/authz";
 import { getLocalWallpaperById, localStoreEnabled } from "@/server/local-store";
 
 export const dynamic = "force-dynamic";
@@ -12,12 +14,14 @@ type PageProps = {
 
 export default async function EditWallpaperPage({ params }: PageProps) {
   const { id } = await params;
+  await requireAdminPage(`/admin/wallpapers/${id}/edit`);
   const wallpaper = localStoreEnabled()
     ? await getLocalWallpaperById(id)
-    : await prisma.wallpaper.findUnique({
+    : (assertDatabaseConfigured(),
+      await prisma.wallpaper.findUnique({
         where: { id },
         include: { images: true }
-      });
+      }));
 
   if (!wallpaper) notFound();
 
@@ -37,6 +41,7 @@ export default async function EditWallpaperPage({ params }: PageProps) {
           stock: wallpaper.stock,
           category: wallpaper.category,
           featured: wallpaper.featured,
+          isAvailable: wallpaper.isAvailable ?? true,
           images: wallpaper.images.map((image) => ({
             id: image.id ?? image.imageUrl,
             imageUrl: image.imageUrl,

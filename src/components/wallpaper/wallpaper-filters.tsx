@@ -48,7 +48,7 @@ export function WallpaperFilters() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <div className="glass-panel rounded-xl p-3 sm:p-4">
+      <div className="rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
         <div className="grid gap-2.5 sm:gap-3 lg:grid-cols-[1fr_220px_180px_auto]">
           <div className="flex gap-2 lg:contents">
             <div className="relative flex-1">
@@ -63,7 +63,7 @@ export function WallpaperFilters() {
                 className="pl-9"
               />
             </div>
-            <Button type="button" variant="gold" className="px-4 lg:hidden" onClick={() => applyFilters()}>
+            <Button type="button" className="px-4 lg:hidden" onClick={() => applyFilters()}>
               Go
             </Button>
           </div>
@@ -95,7 +95,7 @@ export function WallpaperFilters() {
               <option value="price-desc">Price: high to low</option>
             </Select>
           </div>
-          <Button type="button" variant="gold" className="hidden lg:inline-flex" onClick={() => applyFilters()}>
+          <Button type="button" className="hidden lg:inline-flex" onClick={() => applyFilters()}>
             Apply
           </Button>
         </div>

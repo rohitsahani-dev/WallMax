@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -22,11 +23,12 @@ import { FaqSection } from "@/components/sections/faq-section";
 import { Home3DShowcase } from "@/components/sections/home-3d-showcase";
 import { HomeHero } from "@/components/sections/home-hero";
 import { MapSection } from "@/components/sections/map-section";
+import SpotlightCard from "@/components/SpotlightCard";
 import { BUSINESS, INSTALLATION_PRICE_PER_ROLL, WALLPAPER_CATEGORIES } from "@/lib/constants";
 import { formatNpr } from "@/lib/format";
 import { getFeaturedWallpapers, getWallpapers } from "@/server/wallpapers";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 const steps = [
   {
@@ -93,21 +95,23 @@ export default async function HomePage() {
       <HomeHero />
 
       {/* Category Quick Explorer */}
-      <AnimatedSection className="border-b bg-card/60 py-6 sm:py-8">
+      <AnimatedSection className="border-y border-border bg-card/85 py-7 sm:py-9">
         <div className="container">
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="eyebrow">Explore by style</p>
-              <h2 className="mt-1 text-lg font-black sm:text-xl">24 curated designs across 8 collections</h2>
+              <h2 className="mt-1 font-display text-xl font-semibold sm:text-2xl">
+                24 curated designs across 8 architectural collections
+              </h2>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
               {WALLPAPER_CATEGORIES.map((category) => (
                 <Link
                   key={category}
                   href={`/wallpapers?category=${encodeURIComponent(category)}`}
-                  className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition hover:border-gold-500 hover:bg-gold-50 dark:hover:bg-gold-900/20 ${
+                  className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition hover:border-[#A47755] hover:bg-[#D8D3C9]/45 dark:hover:bg-white/10 ${
                     category === "3D"
-                      ? "border-gold-500 bg-pine-900 text-gold-100 hover:bg-pine-700 hover:text-white"
+                      ? "border-[#252622] bg-[#252622] text-[#F5F3EE] hover:bg-[#363732] hover:text-[#F5F3EE]"
                       : "bg-background"
                   }`}
                 >
@@ -134,28 +138,28 @@ export default async function HomePage() {
               Click a picture of your room &amp; see any wallpaper attached live
             </h2>
             <p className="mt-4 text-base leading-8 text-muted-foreground">
-              {BUSINESS.name} turns guesswork into precision. Snap or upload your room photo, select
-              from 24 designs, exclude TVs or sofas in 1 click, and inspect the attached view plus
-              exact NPR roll &amp; installation cost.
+              {BUSINESS.name} turns guesswork into precision. Snap or upload your room photo, pick
+              from 24 designs, let AI attach and size the wallpaper around objects automatically,
+              and calculate multi-wall NPR roll &amp; installation cost.
             </p>
             <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-2xl border bg-card p-4 shadow-sm">
                 <Camera className="h-5 w-5 text-gold-500" />
-                <p className="mt-2 font-bold">Camera &amp; 1-Click Mask</p>
+                <p className="mt-2 font-bold">Camera &amp; Auto Object Fit</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Snap live photo &amp; mask furniture cleanly
+                  Snap live photo &amp; keep furniture in front
                 </p>
               </div>
               <div className="rounded-2xl border bg-card p-4 shadow-sm">
                 <Ruler className="h-5 w-5 text-gold-500" />
-                <p className="mt-2 font-bold">Instant Cost &amp; Views</p>
+                <p className="mt-2 font-bold">Multi-Wall Cost &amp; Rolls</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Exact sq.ft rolls + installation math
+                  Combined sq.ft rolls + installation math
                 </p>
               </div>
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Button asChild variant="gold" size="lg">
+              <Button asChild size="lg">
                 <Link href="/ai-visualizer">
                   <Camera className="h-4 w-4" />
                   Launch AI Room Studio
@@ -203,7 +207,7 @@ export default async function HomePage() {
                 sizes="(min-width: 1024px) 25vw, 50vw"
                 className="object-cover"
               />
-              <span className="absolute bottom-2.5 left-2.5 rounded-full bg-gold-500 px-3 py-1 text-[11px] font-bold text-white shadow">
+              <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[#252622]/90 px-3 py-1 text-[11px] font-bold text-[#F5F3EE] shadow backdrop-blur">
                 Nero Gold Marble
               </span>
             </div>
@@ -215,7 +219,7 @@ export default async function HomePage() {
                 sizes="(min-width: 1024px) 25vw, 50vw"
                 className="object-cover"
               />
-              <span className="absolute bottom-2.5 left-2.5 rounded-full bg-gold-500 px-3 py-1 text-[11px] font-bold text-white shadow">
+              <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[#252622]/90 px-3 py-1 text-[11px] font-bold text-[#F5F3EE] shadow backdrop-blur">
                 3D Fluted Arch
               </span>
             </div>
@@ -255,7 +259,7 @@ export default async function HomePage() {
           </div>
           <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             {steps.map((step) => (
-              <Card key={step.title} className="group relative overflow-hidden rounded-2xl p-6 transition hover:-translate-y-1 hover:border-gold-300 hover:shadow-premium">
+              <Card key={step.title} className="group relative overflow-hidden rounded-xl border-border p-6 transition hover:-translate-y-0.5 hover:border-[#A47755]/60 hover:shadow-md">
                 <div className="flex items-center justify-between">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-pine-50 text-pine-700 dark:bg-pine-900 dark:text-gold-300">
                     <step.icon className="h-5 w-5" />
@@ -271,16 +275,16 @@ export default async function HomePage() {
       </AnimatedSection>
 
       {/* Installation & Craftsmanship Band */}
-      <AnimatedSection className="section-padding bg-pine-900 text-pine-50">
+      <AnimatedSection className="section-padding bg-[#252622] text-[#F5F3EE]">
         <div className="container grid gap-10 lg:grid-cols-2 lg:items-center">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gold-300">
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#C4A48A]">
               Biratnagar Installation Studio
             </p>
-            <h2 className="mt-3 text-3xl font-black text-white md:text-4xl">
+            <h2 className="mt-3 text-3xl font-black text-[#F5F3EE] md:text-4xl">
               Seamless pasting by local wallpaper craftsmen
             </h2>
-            <p className="mt-5 leading-8 text-pine-100/80">
+            <p className="mt-5 leading-8 text-[#D8D3C9]/85">
               Add installation while ordering any wallpaper. Our pricing engine computes roll count,
               wallpaper subtotal, and NPR 600/roll pasting cost transparently before you confirm.
             </p>
@@ -290,13 +294,17 @@ export default async function HomePage() {
                 ["NPR 600", "Pasting per roll"],
                 ["100% COD", "Pay after inspection"]
               ].map(([val, lbl]) => (
-                <div key={val} className="rounded-xl border border-white/15 bg-pine-950/60 p-3">
-                  <p className="text-base font-black text-gold-300 sm:text-lg">{val}</p>
-                  <p className="text-[11px] text-pine-100/70">{lbl}</p>
+                <div key={val} className="rounded-xl border border-white/15 bg-[#2E2F2A] p-3">
+                  <p className="text-base font-black text-[#F5F3EE] sm:text-lg">{val}</p>
+                  <p className="text-[11px] text-[#D8D3C9]/75">{lbl}</p>
                 </div>
               ))}
             </div>
-            <Button asChild variant="gold" size="lg" className="mt-7">
+            <Button
+              asChild
+              size="lg"
+              className="mt-7 bg-[#F5F3EE] text-[#252622] hover:bg-[#D8D3C9] dark:bg-[#F5F3EE] dark:text-[#252622] dark:hover:bg-[#D8D3C9]"
+            >
               <Link href="/wallpapers">Choose your wallpaper</Link>
             </Button>
           </div>
@@ -304,10 +312,10 @@ export default async function HomePage() {
             {reasons.map((reason) => (
               <div
                 key={reason}
-                className="flex items-center gap-3.5 rounded-xl border border-white/12 bg-pine-950/55 p-4 backdrop-blur"
+                className="flex items-center gap-3.5 rounded-xl border border-white/12 bg-[#2E2F2A] p-4"
               >
-                <ShieldCheck className="h-5 w-5 shrink-0 text-gold-300" />
-                <span className="text-sm font-semibold text-white">{reason}</span>
+                <ShieldCheck className="h-5 w-5 shrink-0 text-[#A47755]" />
+                <span className="text-sm font-semibold text-[#F5F3EE]">{reason}</span>
               </div>
             ))}
           </div>
@@ -343,10 +351,23 @@ export default async function HomePage() {
       {/* Final CTA Banner */}
       <section className="section-padding studio-surface">
         <div className="container">
-          <Card className="overflow-hidden rounded-3xl border-gold-300/40 bg-pine-950 p-7 text-white shadow-premium md:p-12">
+          <SpotlightCard
+            theme="dark"
+            spotlightColor="rgba(164, 119, 85, 0.28)"
+            intensity={0.3}
+            borderGlow={0.7}
+            className="rounded-3xl p-7 text-[#F5F3EE] md:p-12"
+            style={
+              {
+                "--spotlight-card-surface": "#252622",
+                "--spotlight-card-border": "rgba(164, 119, 85, 0.35)",
+                "--spotlight-card-shadow": "0 18px 48px -18px rgba(37, 38, 34, 0.18)"
+              } as CSSProperties
+            }
+          >
             <div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-center">
               <div>
-                <div className="flex items-center gap-2 text-gold-300">
+                <div className="flex items-center gap-2 text-[#C4A48A]">
                   <CheckCircle2 className="h-5 w-5" />
                   <span className="text-xs font-extrabold uppercase tracking-[0.18em]">
                     Ready for your wall
@@ -357,20 +378,24 @@ export default async function HomePage() {
                 </h2>
               </div>
               <div className="flex flex-wrap gap-3">
-                <Button asChild variant="gold" size="lg">
+                <Button
+                  asChild
+                  size="lg"
+                  className="bg-[#F5F3EE] text-[#252622] hover:bg-[#D8D3C9] dark:bg-[#F5F3EE] dark:text-[#252622] dark:hover:bg-[#D8D3C9]"
+                >
                   <Link href="/ai-visualizer">Try AI Room Studio</Link>
                 </Button>
                 <Button
                   asChild
                   variant="outline"
                   size="lg"
-                  className="border-white/30 bg-white/10 text-white hover:bg-white/20"
+                  className="border-[#F5F3EE]/30 bg-transparent text-[#F5F3EE] hover:bg-white/10"
                 >
                   <Link href="/contact">Talk to us</Link>
                 </Button>
               </div>
             </div>
-          </Card>
+          </SpotlightCard>
         </div>
       </section>
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { CheckCircle2, MapPin, MessageCircle, Phone } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -8,39 +9,49 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { BUSINESS } from "@/lib/constants";
 import { formatDate, formatNpr } from "@/lib/format";
-import { prisma } from "@/lib/prisma";
-import { getLocalOrderById, localStoreEnabled } from "@/server/local-store";
+import { getAuthorizedOrderReceipt } from "@/server/order-receipt";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Order Placed"
-};
-
 type PageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ token?: string | string[] }>;
 };
 
-export default async function OrderSuccessPage({ params }: PageProps) {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { id } = await params;
+  const resolvedSearchParams = await searchParams;
+  const queryToken =
+    typeof resolvedSearchParams?.token === "string" ? resolvedSearchParams.token : undefined;
 
-  const order = localStoreEnabled()
-    ? await getLocalOrderById(id)
-    : await prisma.order
-        .findUnique({
-          where: { id },
-          include: {
-            items: {
-              include: {
-                wallpaper: { select: { name: true } }
-              }
-            }
-          }
-        })
-        .catch(() => null);
+  const order = await getAuthorizedOrderReceipt(id, queryToken);
+  if (!order) {
+    notFound();
+  }
+
+  return {
+    title: "Order Placed",
+    robots: {
+      index: false,
+      follow: false
+    }
+  };
+}
+
+export default async function OrderSuccessPage({ params, searchParams }: PageProps) {
+  const { id } = await params;
+  const resolvedSearchParams = await searchParams;
+  const queryToken =
+    typeof resolvedSearchParams?.token === "string" ? resolvedSearchParams.token : undefined;
+
+  // Fails closed with HTTP 404 before rendering any customer or order data.
+  const order = await getAuthorizedOrderReceipt(id, queryToken);
+  if (!order) {
+    notFound();
+  }
 
   const whatsappConfirm = encodeURIComponent(
-    `Hello ${BUSINESS.name}, I placed COD order ${id}${order ? ` for ${formatNpr(order.total)}` : ""}. Please confirm my schedule.`
+    `Hello ${BUSINESS.name}, I placed COD order ${id} for ${formatNpr(order.total)}. Please confirm my schedule.`
   );
 
   return (

@@ -1,15 +1,19 @@
 import { Card } from "@/components/ui/card";
+import { assertDatabaseConfigured } from "@/lib/env";
 import { formatDate, formatNpr } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/server/authz";
 import { getLocalCustomers, localStoreEnabled } from "@/server/local-store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCustomersPage() {
+  await requireAdminPage("/admin/customers");
   const localCustomers = localStoreEnabled() ? await getLocalCustomers() : null;
   const orders = localCustomers
     ? []
-    : await prisma.order.findMany({
+    : (assertDatabaseConfigured(),
+      await prisma.order.findMany({
         orderBy: { createdAt: "desc" },
         select: {
           id: true,
@@ -17,9 +21,10 @@ export default async function AdminCustomersPage() {
           phone: true,
           address: true,
           total: true,
+          status: true,
           createdAt: true
         }
-      });
+      }));
 
   const customers =
     localCustomers ??
@@ -33,7 +38,9 @@ export default async function AdminCustomersPage() {
           orders: 0,
           lastOrder: order.createdAt
         };
-        current.total += order.total;
+        if (order.status !== "CANCELLED") {
+          current.total += order.total;
+        }
         current.orders += 1;
         if (order.createdAt > current.lastOrder) current.lastOrder = order.createdAt;
         map.set(order.phone, current);
@@ -59,7 +66,7 @@ export default async function AdminCustomersPage() {
                   <p className="mt-2 text-sm text-muted-foreground">{customer.address}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm text-muted-foreground">Total spent</p>
+                  <p className="text-sm text-muted-foreground">Order value (excl. cancelled)</p>
                   <p className="font-black">{formatNpr(customer.total)}</p>
                 </div>
               </div>

@@ -3,17 +3,23 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { calculateCartTotals } from "@/lib/pricing";
+import { calculateCartTotals, type WallDimensionInput } from "@/lib/pricing";
 import type { CartWallpaper } from "@/types/domain";
 
 export type CartItem = CartWallpaper & {
   quantity: number;
   installationSelected: boolean;
+  walls?: WallDimensionInput[];
 };
 
 type CartState = {
   items: CartItem[];
-  addItem: (wallpaper: CartWallpaper, quantity?: number, installationSelected?: boolean) => void;
+  addItem: (
+    wallpaper: CartWallpaper,
+    quantity?: number,
+    installationSelected?: boolean,
+    walls?: WallDimensionInput[]
+  ) => void;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
   toggleInstallation: (id: string, selected: boolean) => void;
@@ -25,7 +31,7 @@ export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
-      addItem: (wallpaper, quantity = 1, installationSelected = false) => {
+      addItem: (wallpaper, quantity = 1, installationSelected = false, walls) => {
         set((state) => {
           const existing = state.items.find((item) => item.id === wallpaper.id);
           if (existing) {
@@ -35,7 +41,8 @@ export const useCartStore = create<CartState>()(
                   ? {
                       ...item,
                       quantity: Math.min(item.stock, item.quantity + quantity),
-                      installationSelected
+                      installationSelected,
+                      walls: walls ?? item.walls
                     }
                   : item
               )
@@ -48,7 +55,8 @@ export const useCartStore = create<CartState>()(
               {
                 ...wallpaper,
                 quantity: Math.min(wallpaper.stock, quantity),
-                installationSelected
+                installationSelected,
+                walls
               }
             ]
           };

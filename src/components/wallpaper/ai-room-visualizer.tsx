@@ -11,7 +11,6 @@ import {
   Eye,
   Layers,
   MessageCircle,
-  Ruler,
   Search,
   ShoppingBag,
   Sparkles,
@@ -27,13 +26,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
+import {
+  MultiWallCalculator,
+  createWallRow,
+  type WallInputRow
+} from "@/components/wallpaper/multi-wall-calculator";
 import { useCartStore } from "@/hooks/use-cart-store";
-import { BUSINESS, INSTALLATION_PRICE_PER_ROLL, WALLPAPER_CATEGORIES } from "@/lib/constants";
+import { BUSINESS, WALLPAPER_CATEGORIES } from "@/lib/constants";
 import { formatNpr } from "@/lib/format";
-import { calculateWallEstimate } from "@/lib/pricing";
+import { calculateMultiWallEstimate } from "@/lib/pricing";
 import { ROOM_EXAMPLE_PRESETS, type RoomExamplePreset, type WallQuad } from "@/lib/room-presets";
 import {
   analyzeRoomImage,
@@ -112,13 +114,18 @@ export function AIRoomVisualizer({
   const [roomImageUrl, setRoomImageUrl] = useState<string>(ROOM_EXAMPLE_PRESETS[0].imageUrl);
   const [roomLabel, setRoomLabel] = useState<string>(ROOM_EXAMPLE_PRESETS[0].name);
 
-  // Dimensions & cost estimator (pre-filled automatically from room / preset detection)
-  const [wallWidthInput, setWallWidthInput] = useState<string>(String(ROOM_EXAMPLE_PRESETS[0].defaultWidthFt));
-  const [wallHeightInput, setWallHeightInput] = useState<string>(String(ROOM_EXAMPLE_PRESETS[0].defaultHeightFt));
-  const [deductionInput, setDeductionInput] = useState<string>(String(ROOM_EXAMPLE_PRESETS[0].deductionSqFt));
-  const wallWidthFt = Math.min(60, Math.max(4, Number(wallWidthInput) || 4));
-  const wallHeightFt = Math.min(25, Math.max(4, Number(wallHeightInput) || 4));
-  const deductionSqFt = Math.min(200, Math.max(0, Number(deductionInput) || 0));
+  // Multi-wall dimensions & cost estimator (Wall 1 auto-updates from room detection, Wall 2+ preserved)
+  const [walls, setWalls] = useState<WallInputRow[]>(() => [
+    createWallRow(
+      ROOM_EXAMPLE_PRESETS[0].defaultWidthFt,
+      ROOM_EXAMPLE_PRESETS[0].defaultHeightFt,
+      ROOM_EXAMPLE_PRESETS[0].deductionSqFt,
+      "primary"
+    )
+  ]);
+  const primaryWall = walls[0];
+  const wallWidthFt = Math.min(120, Math.max(1, Number(primaryWall?.widthInput) || 12));
+  const wallHeightFt = Math.min(60, Math.max(1, Number(primaryWall?.heightInput) || 10));
   const [includeInstallation, setIncludeInstallation] = useState<boolean>(true);
 
   // Automatic attachment canvas & CV state
@@ -158,14 +165,17 @@ export function AIRoomVisualizer({
 
   const estimate = useMemo(
     () =>
-      calculateWallEstimate({
-        widthFt: wallWidthFt,
-        heightFt: wallHeightFt,
-        deductionSqFt,
+      calculateMultiWallEstimate({
+        walls: walls.map((w) => ({
+          id: w.id,
+          widthFt: Number(w.widthInput),
+          heightFt: Number(w.heightInput),
+          deductionSqFt: w.deductionInput === "" ? 0 : Number(w.deductionInput)
+        })),
         pricePerRoll: selectedWallpaper?.price ?? 2000,
         includeInstallation
       }),
-    [deductionSqFt, includeInstallation, selectedWallpaper?.price, wallHeightFt, wallWidthFt]
+    [includeInstallation, selectedWallpaper?.price, walls]
   );
 
   const dynamicDesignAdvice = useMemo(() => {
@@ -264,9 +274,15 @@ export function AIRoomVisualizer({
             x: result.recommendedTilesX,
             y: result.recommendedTilesY
           });
-          setWallWidthInput(String(result.recommendedWidthFt));
-          setWallHeightInput(String(result.recommendedHeightFt));
-          setDeductionInput("0");
+          setWalls((prev) => [
+            {
+              ...(prev[0] ?? createWallRow(result.recommendedWidthFt, result.recommendedHeightFt, 0, "primary")),
+              widthInput: String(result.recommendedWidthFt),
+              heightInput: String(result.recommendedHeightFt),
+              deductionInput: "0"
+            },
+            ...prev.slice(1)
+          ]);
         }
 
         const currentWp = selectedWallpaperRef.current;
@@ -308,8 +324,16 @@ export function AIRoomVisualizer({
                 designAdvice: guidance.provider === "gemini-vision" ? guidance.designAdvice : undefined
               });
               if (!preset && guidance.recommendedWidthFt && guidance.recommendedHeightFt) {
-                setWallWidthInput(String(guidance.recommendedWidthFt));
-                setWallHeightInput(String(guidance.recommendedHeightFt));
+                const nextW = String(guidance.recommendedWidthFt);
+                const nextH = String(guidance.recommendedHeightFt);
+                setWalls((prev) => [
+                  {
+                    ...(prev[0] ?? createWallRow(Number(nextW), Number(nextH), 0, "primary")),
+                    widthInput: nextW,
+                    heightInput: nextH
+                  },
+                  ...prev.slice(1)
+                ]);
               }
             }
           }
@@ -450,9 +474,15 @@ export function AIRoomVisualizer({
   function selectExamplePreset(preset: RoomExamplePreset) {
     setActivePresetId(preset.id);
     setRoomLabel(preset.name);
-    setWallWidthInput(String(preset.defaultWidthFt));
-    setWallHeightInput(String(preset.defaultHeightFt));
-    setDeductionInput(String(preset.deductionSqFt));
+    setWalls((prev) => [
+      {
+        ...(prev[0] ?? createWallRow(preset.defaultWidthFt, preset.defaultHeightFt, preset.deductionSqFt, "primary")),
+        widthInput: String(preset.defaultWidthFt),
+        heightInput: String(preset.defaultHeightFt),
+        deductionInput: String(preset.deductionSqFt)
+      },
+      ...prev.slice(1)
+    ]);
     setQuad(preset.quad);
     setRoomImageUrl(preset.imageUrl);
   }
@@ -470,6 +500,10 @@ export function AIRoomVisualizer({
 
   function addEstimatedOrderToCart(goToCheckout = false) {
     if (!selectedWallpaper) return;
+    if (!estimate.allValid) {
+      toast.error("Please enter valid dimensions and deductions for all walls.");
+      return;
+    }
     if (selectedWallpaper.stock <= 0) {
       toast.error("This wallpaper is currently out of stock.");
       return;
@@ -486,7 +520,12 @@ export function AIRoomVisualizer({
         mainImage: selectedWallpaper.mainImage
       },
       qty,
-      includeInstallation
+      includeInstallation,
+      estimate.walls.map((w) => ({
+        widthFt: w.widthFt,
+        heightFt: w.heightFt,
+        deductionSqFt: w.deductionSqFt
+      }))
     );
     toast.success(
       `Added ${qty} roll${qty > 1 ? "s" : ""} of ${selectedWallpaper.name} (${formatNpr(estimate.grandTotal)})`
@@ -496,37 +535,40 @@ export function AIRoomVisualizer({
 
   if (!selectedWallpaper) return null;
 
+  const wallSummaryText = estimate.walls
+    .map((w) => `${w.label} ${w.widthFt}×${w.heightFt}ft`)
+    .join(", ");
   const whatsappPreviewText = encodeURIComponent(
-    `Hello ${BUSINESS.name}, I previewed "${selectedWallpaper.name}" in my ${roomLabel} (${wallWidthFt}ft × ${wallHeightFt}ft = ${estimate.rollsNeeded} rolls, approx. ${formatNpr(estimate.grandTotal)} ${includeInstallation ? "with installation" : "wallpaper only"}). Please assist me with ordering.`
+    `Hello ${BUSINESS.name}, I previewed "${selectedWallpaper.name}" (${wallSummaryText} = ${estimate.rollsNeeded} rolls, est. ${formatNpr(estimate.grandTotal)} ${includeInstallation ? "with installation" : "wallpaper only"}). Please assist me with ordering.`
   );
 
   return (
-    <div className="min-w-0 space-y-6">
-      <Card className="min-w-0 p-4 sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="min-w-0 space-y-5">
+      <Card className="min-w-0 border-border bg-card p-3.5 sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="gold" className="gap-1">
-                <Sparkles className="h-3 w-3" />
-                wallMax Auto-Fit AI
+              <Badge variant="gold" className="gap-1 font-mono text-[10px] uppercase tracking-wider">
+                <Sparkles className="h-3 w-3 text-[#A47755]" />
+                01 · Room Input
               </Badge>
               <span className="text-xs font-semibold text-muted-foreground">
                 {analyzing
                   ? "Scanning wall boundaries & foreground objects..."
-                  : `Auto-fitted to: ${roomLabel}`}
+                  : `Fitted to: ${roomLabel}`}
               </span>
             </div>
-            <h2 className="mt-2 text-xl font-black sm:text-2xl">
-              Upload any wall photo — we size &amp; fit the wallpaper around objects automatically
+            <h2 className="mt-1.5 font-display text-lg font-semibold sm:text-xl">
+              Upload any wall photo — wallMax sizes &amp; preserves foreground furniture automatically
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            <Button type="button" variant="gold" className="w-full px-3 sm:w-auto sm:px-5" onClick={() => fileInputRef.current?.click()}>
+          <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <Button type="button" size="sm" className="min-h-10 w-full px-3.5 sm:w-auto sm:px-4" onClick={() => fileInputRef.current?.click()}>
               <UploadCloud className="h-4 w-4 shrink-0" />
               <span>Upload Photo</span>
             </Button>
-            <Button type="button" variant="outline" className="w-full px-3 sm:w-auto sm:px-5" onClick={() => setCameraOpen(true)}>
+            <Button type="button" size="sm" variant="outline" className="min-h-10 w-full px-3.5 sm:w-auto sm:px-4" onClick={() => setCameraOpen(true)}>
               <Camera className="h-4 w-4 shrink-0" />
               <span>Camera</span>
             </Button>
@@ -563,33 +605,35 @@ export function AIRoomVisualizer({
           </div>
         </div>
 
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Or preview on an instant real-room example
-          </p>
-          <div className="flex gap-2.5 overflow-x-auto pb-1 snap-x no-scrollbar sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0">
-            {ROOM_EXAMPLE_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => selectExamplePreset(preset)}
-                className={`group flex min-w-[180px] shrink-0 snap-start items-center gap-2.5 rounded-lg border p-2 text-left transition sm:min-w-0 sm:shrink ${
-                  activePresetId === preset.id
-                    ? "border-gold-500 bg-gold-50/70 dark:bg-gold-900/20"
-                    : "hover:bg-muted/60"
-                }`}
-              >
-                <div className="relative h-12 w-14 shrink-0 overflow-hidden rounded bg-muted sm:w-16">
-                  <Image src={preset.imageUrl} alt={preset.name} fill sizes="80px" className="object-cover" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold">{preset.name}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {preset.defaultWidthFt}×{preset.defaultHeightFt} ft
-                  </p>
-                </div>
-              </button>
-            ))}
+        <div className="mt-3 border-t border-border/70 pt-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              Or instant studio rooms
+            </p>
+            <div className="flex flex-1 gap-2 overflow-x-auto pb-1 snap-x no-scrollbar sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0">
+              {ROOM_EXAMPLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => selectExamplePreset(preset)}
+                  className={`group flex min-w-[168px] shrink-0 snap-start items-center gap-2 rounded-lg border p-1.5 text-left transition sm:min-w-0 sm:shrink ${
+                    activePresetId === preset.id
+                      ? "border-[#252622] bg-[#F5F3EE] dark:border-[#A47755] dark:bg-[#2E2F2A]"
+                      : "border-border hover:border-[#A47755]/50 hover:bg-muted/40"
+                  }`}
+                >
+                  <div className="relative h-9 w-12 shrink-0 overflow-hidden rounded bg-muted">
+                    <Image src={preset.imageUrl} alt={preset.name} fill sizes="64px" className="object-cover" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-bold">{preset.name}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {preset.defaultWidthFt}×{preset.defaultHeightFt} ft
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </Card>
@@ -608,7 +652,7 @@ export function AIRoomVisualizer({
                 <Button
                   type="button"
                   size="sm"
-                  variant={compareSplit ? "gold" : "outline"}
+                  variant={compareSplit ? "default" : "outline"}
                   className="h-8 text-xs"
                   onClick={() => setCompareSplit((v) => !v)}
                 >
@@ -641,7 +685,7 @@ export function AIRoomVisualizer({
                     Original Room
                   </span>
                   <span
-                    className="pointer-events-none absolute right-3 top-3 rounded bg-gold-500 px-2.5 py-1 text-xs font-bold text-white"
+                    className="pointer-events-none absolute right-3 top-3 rounded bg-[#252622] px-2.5 py-1 text-xs font-bold text-[#F5F3EE]"
                     style={{ opacity: splitPercent < 82 ? 1 : 0 }}
                   >
                     With {selectedWallpaper.name}
@@ -657,7 +701,7 @@ export function AIRoomVisualizer({
                     value={splitPercent}
                     onChange={(e) => setSplitPercent(Number(e.target.value))}
                     aria-label="Before and after split comparison"
-                    className="absolute inset-x-0 bottom-3 mx-auto w-3/4 accent-[#a86b34]"
+                    className="absolute inset-x-0 bottom-3 mx-auto w-3/4 accent-[#A47755]"
                   />
                 </>
               ) : null}
@@ -674,7 +718,7 @@ export function AIRoomVisualizer({
             </div>
 
             {/* Mobile quick summary bar directly below room canvas */}
-            <div className="flex items-center justify-between gap-3 border-t bg-gold-50/60 px-3 py-2.5 dark:bg-gold-900/15 lg:hidden">
+            <div className="flex items-center justify-between gap-3 border-t bg-[#F5F3EE] px-3 py-2.5 dark:bg-[#2E2F2A] lg:hidden">
               <div className="min-w-0">
                 <p className="truncate text-xs font-black">{selectedWallpaper.name}</p>
                 <p className="text-[11px] text-muted-foreground">
@@ -683,7 +727,7 @@ export function AIRoomVisualizer({
               </div>
               <a
                 href="#ai-cost-panel"
-                className="shrink-0 rounded-md bg-gold-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm dark:bg-gold-300 dark:text-pine-950"
+                className="shrink-0 rounded-md bg-[#252622] px-3 py-1.5 text-xs font-bold text-[#F5F3EE] shadow-sm dark:bg-[#F5F3EE] dark:text-[#252622]"
               >
                 Cost &amp; Order
               </a>
@@ -693,7 +737,10 @@ export function AIRoomVisualizer({
           <Card className="min-w-0 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm font-black">
-                Pick any wallpaper ({filteredWallpapers.length} of {wallpapers.length})
+                <span className="mr-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  02 · Design
+                </span>
+                Pick wallpaper ({filteredWallpapers.length} of {wallpapers.length})
               </p>
               <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
@@ -749,7 +796,7 @@ export function AIRoomVisualizer({
                         {item.category}
                       </span>
                       {isSelected ? (
-                        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-gold-500 text-white">
+                        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#252622] text-[#F5F3EE]">
                           <Check className="h-3 w-3" />
                         </span>
                       ) : null}
@@ -801,100 +848,20 @@ export function AIRoomVisualizer({
             <Separator className="my-4" />
 
             <div>
-              <p className="flex items-center gap-1.5 text-sm font-black">
-                <Ruler className="h-4 w-4 text-gold-500" />
-                Wall Size &amp; Cost Estimate
-              </p>
-              <div className="mt-3 grid grid-cols-3 gap-2.5">
-                <div>
-                  <Label htmlFor="ai-wall-width" className="text-xs">
-                    Width (ft)
-                  </Label>
-                  <Input
-                    id="ai-wall-width"
-                    type="number"
-                    min={4}
-                    max={60}
-                    step={0.5}
-                    value={wallWidthInput}
-                    onChange={(e) => setWallWidthInput(e.target.value)}
-                    onBlur={() => setWallWidthInput(String(wallWidthFt))}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="ai-wall-height" className="text-xs">
-                    Height (ft)
-                  </Label>
-                  <Input
-                    id="ai-wall-height"
-                    type="number"
-                    min={4}
-                    max={25}
-                    step={0.5}
-                    value={wallHeightInput}
-                    onChange={(e) => setWallHeightInput(e.target.value)}
-                    onBlur={() => setWallHeightInput(String(wallHeightFt))}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="ai-wall-deduct" className="text-xs">
-                    Door/Win (sq ft)
-                  </Label>
-                  <Input
-                    id="ai-wall-deduct"
-                    type="number"
-                    min={0}
-                    max={200}
-                    value={deductionInput}
-                    onChange={(e) => setDeductionInput(e.target.value)}
-                    onBlur={() => setDeductionInput(String(deductionSqFt))}
-                  />
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between rounded-md border p-3">
-                <div>
-                  <p className="text-xs font-bold">Include Biratnagar Installation</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {formatNpr(INSTALLATION_PRICE_PER_ROLL)} per roll · Clean pasting
-                  </p>
-                </div>
-                <Switch checked={includeInstallation} onCheckedChange={setIncludeInstallation} />
-              </div>
-
-              <div className="mt-4 space-y-2 rounded-lg bg-muted p-4 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Net wall area</span>
-                  <span className="font-semibold">{estimate.netSqFt} sq. ft</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    Estimated rolls ({estimate.coveragePerRollSqFt} sq.ft/roll)
-                  </span>
-                  <span className="font-bold">{estimate.rollsNeeded} rolls</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    Wallpaper ({estimate.rollsNeeded} × {formatNpr(selectedWallpaper.price)})
-                  </span>
-                  <span className="font-semibold">{formatNpr(estimate.wallpaperSubtotal)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Installation cost</span>
-                  <span className="font-semibold">{formatNpr(estimate.installationSubtotal)}</span>
-                </div>
-                <Separator className="my-2" />
-                <div className="flex justify-between text-lg font-black">
-                  <span>Estimated Total</span>
-                  <span className="text-gold-700 dark:text-gold-300">{formatNpr(estimate.grandTotal)}</span>
-                </div>
-              </div>
+              <MultiWallCalculator
+                walls={walls}
+                onWallsChange={setWalls}
+                pricePerRoll={selectedWallpaper.price}
+                includeInstallation={includeInstallation}
+                onInstallationChange={setIncludeInstallation}
+                title="Multi-Wall Size & Cost Estimate"
+              />
 
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={selectedWallpaper.stock === 0}
+                  disabled={selectedWallpaper.stock === 0 || !estimate.allValid}
                   onClick={() => addEstimatedOrderToCart(false)}
                 >
                   <ShoppingBag className="h-4 w-4" />
@@ -902,8 +869,7 @@ export function AIRoomVisualizer({
                 </Button>
                 <Button
                   type="button"
-                  variant="gold"
-                  disabled={selectedWallpaper.stock === 0}
+                  disabled={selectedWallpaper.stock === 0 || !estimate.allValid}
                   onClick={() => addEstimatedOrderToCart(true)}
                 >
                   <Zap className="h-4 w-4" />
@@ -935,7 +901,7 @@ export function AIRoomVisualizer({
           {selectedWallpaper.interiorPreviewImages.length > 0 ? (
             <Card className="min-w-0 p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Real-Room Attached Examples
+                Installed Room Photography ({selectedWallpaper.name})
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2.5">
                 {selectedWallpaper.interiorPreviewImages.slice(0, 4).map((img, i) => (
@@ -974,7 +940,6 @@ export function AIRoomVisualizer({
                   <p className="max-w-md text-sm leading-6 text-white/85">{cameraError}</p>
                   <Button
                     type="button"
-                    variant="gold"
                     className="mt-4"
                     onClick={() => {
                       setCameraOpen(false);
@@ -1000,7 +965,7 @@ export function AIRoomVisualizer({
                 <Button type="button" variant="outline" onClick={() => setCameraOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="button" variant="gold" disabled={Boolean(cameraError)} onClick={captureFromCamera}>
+                <Button type="button" disabled={Boolean(cameraError)} onClick={captureFromCamera}>
                   <Camera className="h-4 w-4" />
                   Capture &amp; Auto-Attach
                 </Button>
