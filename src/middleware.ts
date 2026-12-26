@@ -1,10 +1,6 @@
-import NextAuth, { type NextAuthRequest } from "next-auth";
-import { NextResponse, type NextFetchEvent, type NextMiddleware, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-import { edgeAuthConfig } from "@/auth.config";
 import { getAuthSecret } from "@/lib/auth-secret";
-
-const { auth } = NextAuth(edgeAuthConfig);
 
 function applyAdminHeaders(response: NextResponse) {
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -12,57 +8,53 @@ function applyAdminHeaders(response: NextResponse) {
   return response;
 }
 
-const handleProtectedAdmin = (
-  request: NextAuthRequest,
-  _event: NextFetchEvent
-): ReturnType<NextMiddleware> => {
-  void _event;
+const SESSION_COOKIE_NAMES = [
+  "__Secure-authjs.session-token",
+  "authjs.session-token",
+  "__Secure-next-auth.session-token",
+  "next-auth.session-token"
+];
+
+function hasSessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((cookie) =>
+    SESSION_COOKIE_NAMES.some(
+      (name) => cookie.name === name || cookie.name.startsWith(`${name}.`)
+    )
+  );
+}
+
+/**
+ * Lightweight Edge middleware for admin routes.
+ * Applies strict no-store/noindex headers and redirects visitors without an Auth.js
+ * session cookie. Full cryptographic JWT + ADMIN role verification runs in Node.js
+ * runtime inside requireAdminPage() / requireAdmin() to avoid Edge Runtime warnings
+ * from jose's CompressionStream / DecompressionStream usage.
+ */
+export default function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isAdminLogin = pathname === "/admin/login";
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
-  if (isAdminRoute && !isAdminLogin) {
-    const user = request.auth?.user;
-    if (!user) {
-      const loginUrl = new URL("/admin/login", request.url);
-      loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
-      return applyAdminHeaders(NextResponse.redirect(loginUrl));
-    }
-
-    if (user.role !== "ADMIN") {
-      return applyAdminHeaders(
-        new NextResponse("Forbidden: Administrator privileges required.", {
-          status: 403,
-          headers: { "Content-Type": "text/plain; charset=utf-8" }
-        })
-      );
-    }
+  if (!isAdminRoute) {
+    return NextResponse.next();
   }
 
-  const response = NextResponse.next();
-  return isAdminRoute ? applyAdminHeaders(response) : response;
-};
-
-const protectedAdminMiddleware: NextMiddleware = auth(handleProtectedAdmin);
-
-export default function middleware(request: NextRequest, event: NextFetchEvent) {
-  const { pathname, search } = request.nextUrl;
-  const isAdminLogin = pathname === "/admin/login";
-  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
-
-  if (!getAuthSecret()) {
-    if (isAdminRoute && !isAdminLogin) {
+  if (!isAdminLogin) {
+    if (!getAuthSecret()) {
       const loginUrl = new URL("/admin/login", request.url);
       loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
       loginUrl.searchParams.set("error", "AuthConfig");
       return applyAdminHeaders(NextResponse.redirect(loginUrl));
     }
 
-    const response = NextResponse.next();
-    return isAdminRoute ? applyAdminHeaders(response) : response;
+    if (!hasSessionCookie(request)) {
+      const loginUrl = new URL("/admin/login", request.url);
+      loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
+      return applyAdminHeaders(NextResponse.redirect(loginUrl));
+    }
   }
 
-  return protectedAdminMiddleware(request, event);
+  return applyAdminHeaders(NextResponse.next());
 }
 
 export const config = {
